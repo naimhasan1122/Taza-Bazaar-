@@ -299,6 +299,7 @@
         <!-- TAB 5: অ্যাকাউন্ট -->
         <section id="tab-account" class="hidden space-y-4 animate-slide-up">
             <div id="currentAccountCard" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3"></div>
+            <div id="nidSubmissionCard" class="hidden bg-white p-4 rounded-2xl shadow-sm border border-amber-300 space-y-3"></div>
 
             <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-3">
                 <div class="flex items-center justify-between">
@@ -900,9 +901,6 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
     <script>
-        // =========================================================
-        // 1. INLINE SVG ARTWORK & HELPERS
-        // =========================================================
         function makeSvgDataUri(bg1, bg2, emoji, label) {
             const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
                 <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs>
@@ -949,13 +947,10 @@
             return IMG_OIL;
         }
 
-        const STORAGE_KEY = 'ebazar_complete_v9_storage';
+        const STORAGE_KEY = 'ebazar_complete_v10_storage';
         const HISTORY_VAULT_KEY = 'taza_bazar_all_history_permanent_v2';
         const APP_VAULT_KEY = 'taza_bazar_full_vault_permanent_v2';
-        const FREE_PHOTO_LIMIT = 5;
-        const MAX_RUNNING_ADS = 5;
         const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-        const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
         const ADMIN_ACCESS_PIN = '33433487';
 
         const ROLE_META = {
@@ -1017,9 +1012,9 @@
         function createDefaultAds() {
             const now = Date.now();
             return [
-                { id: 'AD-201', ownerId: 'acc_seller_1', ownerName: '🛒 ই-বাজার অফিশিয়াল', text: 'প্রতিদিন সকালে একদম তাজা মাছ, শাকসবজি ও নিত্যপণ্য ঘরে বসে অর্ডার করুন — 🛒 ই-বাজার!', targetUrl: 'https://ebazar.example.com/fresh', img: IMG_AD1, days: 7, fee: 350, status: 'approved', active: true, manualOn: true, expiresAt: now + 7 * ONE_DAY_MS, _wasRunning: true, paymentProof: { channel: 'বিকাশ', last4: '9988', trxId: 'ADTRX101', amount: 350, bankSlipImg: '', bankNote: '' } },
-                { id: 'AD-202', ownerId: 'acc_seller_1', ownerName: 'তাজা মৎস্য ও সবজি ঘর', text: 'তাজা মাছ ও অর্গানিক সবজির বিশেষ অফার — দ্রুত হোম ডেলিভারি সুবিধা!', targetUrl: 'https://ebazar.example.com/fish', img: IMG_AD2, days: 5, fee: 250, status: 'approved', active: true, manualOn: true, expiresAt: now + 5 * ONE_DAY_MS, _wasRunning: true, paymentProof: { channel: 'নগদ', last4: '7766', trxId: 'ADTRX102', amount: 250, bankSlipImg: '', bankNote: '' } },
-                { id: 'AD-203', ownerId: 'acc_buyer_1', ownerName: '🛒 ই-বাজার প্রমো', text: 'বিক্রেতা ও রাইডারদের জন্য সহজ ওয়ালেট, আলাদা পার্সেন্টেজ হিসাব ও দ্রুত উইথড্র সুবিধা।', targetUrl: 'https://ebazar.example.com/wallet', img: IMG_AD3, days: 6, fee: 300, status: 'approved', active: true, manualOn: true, expiresAt: now + 6 * ONE_DAY_MS, _wasRunning: true, paymentProof: { channel: 'বিকাশ', last4: '5544', trxId: 'ADTRX103', amount: 300, bankSlipImg: '', bankNote: '' } }
+                { id: 'AD-201', ownerId: 'acc_seller_1', ownerName: '🛒 ই-বাজার অফিশিয়াল', text: 'প্রতিদিন সকালে একদম তাজা মাছ, শাকসবজি ও নিত্যপণ্য ঘরে বসে অর্ডার করুন — 🛒 ই-বাজার!', targetUrl: 'https://ebazar.example.com/fresh', img: IMG_AD1, days: 7, fee: 350, status: 'approved', active: true, manualOn: true, expiresAt: now + 7 * ONE_DAY_MS, paymentProof: { channel: 'বিকাশ', last4: '9988', trxId: 'ADTRX101', amount: 350, bankSlipImg: '', bankNote: '' } },
+                { id: 'AD-202', ownerId: 'acc_seller_1', ownerName: 'তাজা মৎস্য ও সবজি ঘর', text: 'তাজা মাছ ও অর্গানিক সবজির বিশেষ অফার — দ্রুত হোম ডেলিভারি সুবিধা!', targetUrl: 'https://ebazar.example.com/fish', img: IMG_AD2, days: 5, fee: 250, status: 'approved', active: true, manualOn: true, expiresAt: now + 5 * ONE_DAY_MS, paymentProof: { channel: 'নগদ', last4: '7766', trxId: 'ADTRX102', amount: 250, bankSlipImg: '', bankNote: '' } },
+                { id: 'AD-203', ownerId: 'acc_buyer_1', ownerName: '🛒 ই-বাজার প্রমো', text: 'বিক্রেতা ও রাইডারদের জন্য সহজ ওয়ালেট, আলাদা পার্সেন্টেজ হিসাব ও দ্রুত উইথড্র সুবিধা।', targetUrl: 'https://ebazar.example.com/wallet', img: IMG_AD3, days: 6, fee: 300, status: 'approved', active: true, manualOn: true, expiresAt: now + 6 * ONE_DAY_MS, paymentProof: { channel: 'বিকাশ', last4: '5544', trxId: 'ADTRX103', amount: 300, bankSlipImg: '', bankNote: '' } }
             ];
         }
 
@@ -1051,7 +1046,7 @@
             passwordResetRequests: [],
             history: createDefaultHistory(),
             notifications: [
-                { id: 'NTF-1', title: '🛒 ই-বাজারে স্বাগতম', body: 'তাজা বাজার, রাইডার/ডিরেক্ট অর্ডার, ওয়ালেট ও এনআইডি ভেরিফিকেশন সিস্টেম সক্রিয় রয়েছে।', time: 'আজ', read: false, type: 'alert', public: true }
+                { id: 'NTF-1', title: '🛒 ই-বাজারে স্বাগতম', body: 'তাজা বাজার, রাইডার/ডিরেক্ট অর্ডার, ওয়ালেট, রাইডার টাকা জমা ও এনআইডি ভেরিফিকেশন সিস্টেম সক্রিয় রয়েছে।', time: 'আজ', read: false, type: 'alert', public: true }
             ],
             cart: [],
             settings: { ...DEFAULT_SETTINGS },
@@ -1083,7 +1078,6 @@
             pendingDepositOkDraft: null,
             admobImpressions: 0,
             activeChatOrderId: null,
-            liveSimTick: 0,
             forgotPanelOpen: false
         };
         window.state = state;
@@ -1098,12 +1092,6 @@
         }
         function nowBnTime() {
             return new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
-        }
-        function getAdmobUnits() {
-            if (!Array.isArray(state.settings.admobUnits) || state.settings.admobUnits.length === 0) {
-                state.settings.admobUnits = JSON.parse(JSON.stringify(DEFAULT_SETTINGS.admobUnits));
-            }
-            return state.settings.admobUnits;
         }
 
         function mergeById(currentArr, savedArr) {
@@ -1311,15 +1299,9 @@
             playNotificationSound(soundType);
             state.notifications.unshift({
                 id: 'NTF-' + Date.now() + '-' + Math.floor(Math.random() * 999),
-                title,
-                body,
-                time: nowBnTime(),
-                read: false,
-                type: soundType,
-                forAdmin: Boolean(opts.forAdmin),
-                targetUserId: opts.targetUserId || null,
-                userIds: Array.isArray(opts.userIds) ? opts.userIds : null,
-                actorId: state.currentUser?.id || null
+                title, body, time: nowBnTime(), read: false, type: soundType,
+                forAdmin: Boolean(opts.forAdmin), targetUserId: opts.targetUserId || null,
+                userIds: Array.isArray(opts.userIds) ? opts.userIds : null, actorId: state.currentUser?.id || null
             });
             updateNotificationBellBadge();
 
@@ -1354,13 +1336,8 @@
             const unread = state.notifications.filter(n => !n.read).length;
             const badge = document.getElementById('notifBellBadge');
             if (!badge) return;
-            if (unread > 0) {
-                badge.textContent = String(unread);
-                badge.classList.remove('hidden');
-            } else {
-                badge.textContent = '0';
-                badge.classList.add('hidden');
-            }
+            if (unread > 0) { badge.textContent = String(unread); badge.classList.remove('hidden'); }
+            else { badge.textContent = '0'; badge.classList.add('hidden'); }
         }
 
         function openNotificationsDrawer() {
@@ -1399,10 +1376,7 @@
             document.getElementById('lightboxImg').src = src;
             document.getElementById('imageLightboxModal').classList.remove('hidden');
         }
-
-        function closeLightbox() {
-            document.getElementById('imageLightboxModal').classList.add('hidden');
-        }
+        function closeLightbox() { document.getElementById('imageLightboxModal').classList.add('hidden'); }
 
         function readFileAsDataUrl(file, callback) {
             if (!file) return;
@@ -1414,21 +1388,12 @@
         function recordHistoryEntry({ category, title, actor, amount = 0, decision = 'accepted', reason = '', userIds = [] }) {
             state.history.unshift({
                 id: 'HST-' + Date.now() + '-' + Math.floor(Math.random() * 900),
-                category,
-                title,
-                actor,
-                amount: Number(amount) || 0,
-                decision,
-                reason: reason || '',
-                timestamp: `আজ, ${nowBnTime()}`,
-                userIds
+                category, title, actor, amount: Number(amount) || 0, decision, reason: reason || '',
+                timestamp: `আজ, ${nowBnTime()}`, userIds
             });
             syncPermanentVault();
         }
 
-        // =========================================================
-        // 2. ACCESS CONTROL, PIN LOCK & TABS
-        // =========================================================
         function isAdminActive() {
             return Boolean(state.adminUnlocked && state.currentUser && state.currentUser.role === 'admin');
         }
@@ -1462,12 +1427,9 @@
         }
 
         function quickSwitchDemoAccount(accountId) {
-            if (accountId === 'admin_pin') {
-                return openAdminPinModal();
-            }
+            if (accountId === 'admin_pin') return openAdminPinModal();
             const acc = state.accounts.find(a => a.id === accountId);
             if (!acc) return;
-
             if (accountId !== 'acc_unverified_1') {
                 return askPinForLockedRole(acc.name, () => {
                     state.adminUnlocked = false;
@@ -1477,7 +1439,6 @@
                     showToast(`${acc.name} অ্যাকাউন্টে পরিবর্তন হয়েছে`, ROLE_META[acc.role]?.icon || '👤');
                 });
             }
-
             state.adminUnlocked = false;
             state.currentUser = JSON.parse(JSON.stringify(acc));
             saveState();
@@ -1489,9 +1450,8 @@
             document.getElementById('adminPinInput').value = '';
             document.getElementById('adminPinModal').classList.remove('hidden');
         }
-        function closeAdminPinModal() {
-            document.getElementById('adminPinModal').classList.add('hidden');
-        }
+        function closeAdminPinModal() { document.getElementById('adminPinModal').classList.add('hidden'); }
+
         function handleAdminPinSubmit(e) {
             e.preventDefault();
             const pin = document.getElementById('adminPinInput').value.trim();
@@ -1499,20 +1459,16 @@
             if (pin !== expectedPin) return showToast('ভুল অ্যাডমিন পিন!', '⛔');
             state.adminUnlocked = true;
             state.currentUser = {
-                id: 'acc_admin_1',
-                role: 'admin',
-                name: '🛒 ই-বাজার অ্যাডমিন',
-                phone: state.settings.bkash || '01711-009988',
-                address: 'কন্ট্রোল অফিস',
-                approved: true,
-                nidStatus: 'verified',
-                wallet: createEmptyWallet()
+                id: 'acc_admin_1', role: 'admin', name: '🛒 ই-বাজার অ্যাডমিন',
+                phone: state.settings.bkash || '01711-009988', address: 'কন্ট্রোল অফিস',
+                approved: true, nidStatus: 'verified', wallet: createEmptyWallet()
             };
             saveState();
             closeAdminPinModal();
             switchTab('account');
             triggerMobileFrontNotification('অ্যাডমিন প্যানেল আনলক হয়েছে', 'এখন আপনি সব নিয়ন্ত্রণ করতে পারবেন।', 'alert');
         }
+
         function lockAdminSession() {
             state.adminUnlocked = false;
             closeAdminPanelModal();
@@ -1577,13 +1533,9 @@
             document.getElementById('adminPanelModal').classList.remove('hidden');
             renderAdminPanel();
         }
-        function closeAdminPanelModal() {
-            document.getElementById('adminPanelModal').classList.add('hidden');
-        }
+        function closeAdminPanelModal() { document.getElementById('adminPanelModal').classList.add('hidden'); }
 
-        // =========================================================
-        // 3. ADS BANNER (3-SEC ROTATE + ADD AD + APPROVE/REJECT)
-        // =========================================================
+        // Ads
         function getRunningAds() {
             const now = Date.now();
             return state.ads.filter(ad => ad.status === 'approved' && ad.active !== false && ad.manualOn !== false && (!ad.expiresAt || ad.expiresAt > now));
@@ -1720,17 +1672,8 @@
             const bankNote = (document.getElementById('adBankNote').value || '').trim();
 
             const newAd = {
-                id: 'AD-' + Date.now(),
-                ownerId: u.id,
-                ownerName: u.name,
-                text,
-                targetUrl,
-                img: state.adImg || IMG_AD1,
-                days,
-                fee,
-                status: 'pending_admin',
-                active: false,
-                manualOn: true,
+                id: 'AD-' + Date.now(), ownerId: u.id, ownerName: u.name, text, targetUrl,
+                img: state.adImg || IMG_AD1, days, fee, status: 'pending_admin', active: false, manualOn: true,
                 expiresAt: Date.now() + days * ONE_DAY_MS,
                 paymentProof: { channel: state.adChannel, last4, trxId, amount: fee, bankSlipImg: state.adSlipImg, bankNote }
             };
@@ -1742,12 +1685,20 @@
             triggerMobileFrontNotification('বিজ্ঞাপন অনুমোদনের জন্য পাঠানো হয়েছে', `অ্যাডমিন অনুমোদন দিলে ${toBn(days)} দিনের বিজ্ঞাপন চালু হবে।`, 'alert', { forAdmin: true });
         }
 
-        // =========================================================
-        // 4. PRODUCTS & CART / CHECKOUT (RIDER + DIRECT SELLER)
-        // =========================================================
+        // Products & Cart
         const CATEGORIES = ['সব', 'মাছ', 'শাকসবজি', 'চাল ও ডাল', 'ফল', 'মুদি ও তেল'];
 
         function renderProductsGrid() {
+            const gateEl = document.getElementById('nidGateBannerEbazar');
+            if (gateEl) {
+                if (!isCurrentUserNidVerified()) {
+                    gateEl.classList.remove('hidden');
+                    gateEl.innerHTML = `<div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-2 text-xs"><div class="font-extrabold text-amber-950">🪪 আপনার অ্যাকাউন্টের এনআইডি ভেরিফিকেশন বাকি আছে। এনআইডি কার্ড জমা দিয়ে অনুমোদন নিন।</div><button type="button" onclick="switchTab('account')" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold">এনআইডি জমা দিন</button></div>`;
+                } else {
+                    gateEl.classList.add('hidden');
+                }
+            }
+
             const chipsWrap = document.getElementById('categoryFilterChips');
             if (chipsWrap) {
                 chipsWrap.innerHTML = CATEGORIES.map(cat => `<button type="button" onclick="state.selectedCategory='${cat}';renderProductsGrid();" class="px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ${state.selectedCategory === cat ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700'}">${cat}</button>`).join('');
@@ -1810,15 +1761,9 @@
                 existing.qty += 1;
             } else {
                 state.cart.push({
-                    productId: prod.id,
-                    name: prod.name,
-                    price: Number(prod.price),
-                    unit: prod.unit,
-                    qty: 1,
-                    sellerId: prod.sellerId,
-                    sellerName: prod.sellerName,
-                    hasRider: prod.hasRider !== false,
-                    sellerPayment: prod.sellerPayment || null
+                    productId: prod.id, name: prod.name, price: Number(prod.price), unit: prod.unit,
+                    qty: 1, sellerId: prod.sellerId, sellerName: prod.sellerName,
+                    hasRider: prod.hasRider !== false, sellerPayment: prod.sellerPayment || null
                 });
             }
             updateCartBadge();
@@ -1873,10 +1818,7 @@
             return state.cart.some(i => i.hasRider !== false);
         }
 
-        function setCheckoutMode(mode) {
-            state.checkoutMode = mode;
-            renderCartModalBody();
-        }
+        function setCheckoutMode(mode) { state.checkoutMode = mode; renderCartModalBody(); }
 
         function selectCheckoutChannel(ch) {
             state.checkoutChannel = ch;
@@ -1897,10 +1839,7 @@
             });
         }
 
-        function setDirectDeliveryMode(mode) {
-            state.directDeliveryMode = mode;
-            renderCartModalBody();
-        }
+        function setDirectDeliveryMode(mode) { state.directDeliveryMode = mode; renderCartModalBody(); }
 
         function selectDirectChannel(ch) {
             state.directChannel = ch;
@@ -1972,8 +1911,7 @@
                 document.getElementById('payModeCodBtn').className = isCod ? 'p-2.5 rounded-xl border text-left bg-emerald-600 text-white border-emerald-600' : 'p-2.5 rounded-xl border text-left bg-white text-slate-700 border-slate-300';
                 document.getElementById('payModeFullBtn').className = !isCod ? 'p-2.5 rounded-xl border text-left bg-emerald-600 text-white border-emerald-600' : 'p-2.5 rounded-xl border text-left bg-white text-slate-700 border-slate-300';
                 document.getElementById('codSubLabel').textContent = `ডেলিভারি চার্জ ${formatMoney(del)} এখনই দিন`;
-                const payNowAmt = isCod ? del : grand;
-                document.getElementById('checkoutPayNowBadge').textContent = `এখন পরিশোধ: ${formatMoney(payNowAmt)}`;
+                document.getElementById('checkoutPayNowBadge').textContent = `এখন পরিশোধ: ${formatMoney(isCod ? del : grand)}`;
                 document.getElementById('checkoutPaymentChart').innerHTML = `
                     <div class="p-3 rounded-2xl bg-indigo-50 border border-indigo-200 text-xs space-y-1">
                         <div class="font-extrabold text-indigo-950">অ্যাডমিন পেমেন্ট নম্বরসমূহ</div>
@@ -2002,8 +1940,7 @@
                         <div>রকেট: <strong>${sp.rocket || '—'}</strong> • ব্যাংক: <strong>${sp.bank || '—'}</strong></div>
                     </div>
                 `;
-                const proofBox = document.getElementById('dirFullPaymentProofBox');
-                proofBox.classList.toggle('hidden', isDirCod);
+                document.getElementById('dirFullPaymentProofBox').classList.toggle('hidden', isDirCod);
                 document.getElementById('dirPayNowBadge').textContent = `ফুল পেমেন্ট: ${formatMoney(grand)}`;
                 if (!isDirCod) selectDirectChannel(state.directChannel);
             }
@@ -2032,92 +1969,40 @@
                 const paidAmt = isCod ? del : grand;
                 const dueAmt = isCod ? sub : 0;
                 orderObj = {
-                    id: orderId,
-                    buyerId: u.id,
-                    buyerName: u.name,
-                    buyerPhone: u.phone || '',
-                    buyerAddress: u.address || 'ডেলিভারি ঠিকানা',
-                    items: JSON.parse(JSON.stringify(state.cart)),
-                    subtotal: sub,
-                    deliveryCharge: del,
-                    totalAmount: grand,
-                    paidAmount: paidAmt,
-                    dueAtDelivery: dueAmt,
-                    paymentMode: isCod ? 'cod' : 'full',
-                    hasRiderOrder: true,
-                    targetSellerId: firstItem.sellerId,
-                    targetSellerName: firstItem.sellerName,
-                    confirmedSellerIds: [],
-                    chatActive: false,
-                    chatMessages: [],
+                    id: orderId, buyerId: u.id, buyerName: u.name, buyerPhone: u.phone || '', buyerAddress: u.address || 'ডেলিভারি ঠিকানা',
+                    items: JSON.parse(JSON.stringify(state.cart)), subtotal: sub, deliveryCharge: del, totalAmount: grand,
+                    paidAmount: paidAmt, dueAtDelivery: dueAmt, paymentMode: isCod ? 'cod' : 'full', hasRiderOrder: true,
+                    targetSellerId: firstItem.sellerId, targetSellerName: firstItem.sellerName, confirmedSellerIds: [],
+                    chatActive: false, chatMessages: [],
                     paymentProof: {
-                        channel: state.checkoutChannel,
-                        last4: (document.getElementById('coLast4')?.value || '').trim(),
+                        channel: state.checkoutChannel, last4: (document.getElementById('coLast4')?.value || '').trim(),
                         trxId: (document.getElementById('coTrxId')?.value || '').trim().toUpperCase(),
-                        amount: paidAmt,
-                        bankSlipImg: state.checkoutSlipImg,
-                        bankNote: (document.getElementById('coBankNote')?.value || '').trim()
+                        amount: paidAmt, bankSlipImg: state.checkoutSlipImg, bankNote: (document.getElementById('coBankNote')?.value || '').trim()
                     },
-                    status: 'pending_admin',
-                    adminPaymentApproved: false,
-                    sellerAccepted: false,
-                    sellerRejected: false,
-                    liveLocationActive: false,
-                    liveLocationCoords: '23.4500° N, 90.7000° E • লাইভ লোকেশন সক্রিয়',
-                    riderAvailable: false,
-                    riderStage: 'none',
-                    riderComing: false,
-                    riderPickedUp: false,
-                    deliveryCompleted: false,
-                    riderId: null,
-                    riderName: null,
-                    createdAt: `আজ, ${nowBnTime()}`
+                    status: 'pending_admin', adminPaymentApproved: false, sellerAccepted: false, sellerRejected: false,
+                    liveLocationActive: false, liveLocationCoords: '23.4500° N, 90.7000° E • লাইভ লোকেশন সক্রিয়',
+                    riderAvailable: false, riderStage: 'none', riderComing: false, riderPickedUp: false, deliveryCompleted: false,
+                    riderId: null, riderName: null, createdAt: `আজ, ${nowBnTime()}`
                 };
                 recordHistoryEntry({ category: 'নতুন অর্ডার', title: `${u.name} অর্ডার #${orderId} (${formatMoney(grand)}) করেছেন, পরিশোধ ${formatMoney(paidAmt)}`, actor: u.name, amount: paidAmt, decision: 'pending', userIds: [u.id, firstItem.sellerId] });
             } else {
                 const isDirCod = state.directDeliveryMode === 'cod';
                 const paidAmt = isDirCod ? 0 : grand;
                 orderObj = {
-                    id: orderId,
-                    buyerId: u.id,
-                    buyerName: u.name,
-                    buyerPhone: u.phone || '',
-                    buyerAddress: u.address || 'ডেলিভারি ঠিকানা',
-                    items: JSON.parse(JSON.stringify(state.cart)),
-                    subtotal: sub,
-                    deliveryCharge: 0,
-                    totalAmount: sub,
-                    paidAmount: paidAmt,
-                    dueAtDelivery: isDirCod ? sub : 0,
-                    paymentMode: isDirCod ? 'cod' : 'full',
-                    hasRiderOrder: false,
-                    targetSellerId: firstItem.sellerId,
-                    targetSellerName: firstItem.sellerName,
-                    confirmedSellerIds: [],
-                    chatActive: false,
-                    chatMessages: [],
+                    id: orderId, buyerId: u.id, buyerName: u.name, buyerPhone: u.phone || '', buyerAddress: u.address || 'ডেলিভারি ঠিকানা',
+                    items: JSON.parse(JSON.stringify(state.cart)), subtotal: sub, deliveryCharge: 0, totalAmount: sub,
+                    paidAmount: paidAmt, dueAtDelivery: isDirCod ? sub : 0, paymentMode: isDirCod ? 'cod' : 'full', hasRiderOrder: false,
+                    targetSellerId: firstItem.sellerId, targetSellerName: firstItem.sellerName, confirmedSellerIds: [],
+                    chatActive: false, chatMessages: [],
                     paymentProof: isDirCod ? { channel: 'COD', amount: 0 } : {
-                        channel: state.directChannel,
-                        last4: (document.getElementById('dirLast4')?.value || '').trim(),
+                        channel: state.directChannel, last4: (document.getElementById('dirLast4')?.value || '').trim(),
                         trxId: (document.getElementById('dirTrxId')?.value || '').trim().toUpperCase(),
-                        amount: grand,
-                        bankSlipImg: state.directSlipImg,
-                        bankNote: (document.getElementById('dirBankNote')?.value || '').trim()
+                        amount: grand, bankSlipImg: state.directSlipImg, bankNote: (document.getElementById('dirBankNote')?.value || '').trim()
                     },
-                    status: 'pending_seller_direct',
-                    adminPaymentApproved: true,
-                    sellerAccepted: false,
-                    sellerRejected: false,
-                    liveLocationActive: false,
-                    liveLocationCoords: '23.4500° N, 90.7000° E • লাইভ লোকেশন সক্রিয়',
-                    riderAvailable: false,
-                    riderStage: 'none',
-                    riderComing: false,
-                    riderPickedUp: false,
-                    deliveryCompleted: false,
-                    riderId: null,
-                    riderName: null,
-                    createdAt: `আজ, ${nowBnTime()}`
+                    status: 'pending_seller_direct', adminPaymentApproved: true, sellerAccepted: false, sellerRejected: false,
+                    liveLocationActive: false, liveLocationCoords: '23.4500° N, 90.7000° E • লাইভ লোকেশন সক্রিয়',
+                    riderAvailable: false, riderStage: 'none', riderComing: false, riderPickedUp: false, deliveryCompleted: false,
+                    riderId: null, riderName: null, createdAt: `আজ, ${nowBnTime()}`
                 };
                 recordHistoryEntry({ category: 'সরাসরি দোকান অর্ডার', title: `${u.name} সরাসরি দোকান থেকে অর্ডার #${orderId} (${formatMoney(sub)}) করেছেন`, actor: u.name, amount: paidAmt, decision: 'pending', userIds: [u.id, firstItem.sellerId] });
             }
@@ -2132,14 +2017,23 @@
             triggerMobileFrontNotification('অর্ডার সফলভাবে জমা হয়েছে', `অর্ডার #${orderId} তালিকা ও ট্র্যাকিংয়ে যুক্ত হয়েছে।`, 'alert', { forAdmin: hasRider, targetUserId: firstItem.sellerId });
         }
 
-        // =========================================================
-        // 5. ORDERS TAB, RIDER FLOW, LIVE CHAT & SELLER ADD PRODUCT
-        // =========================================================
+        // Orders & Rider Deposit + Percentage Calculation
         function renderOrdersTab() {
             const u = state.currentUser;
             const listEl = document.getElementById('ordersListContainer');
             const countPill = document.getElementById('ordersCountPill');
+            const lockBanner = document.getElementById('riderDepositLockBanner');
             if (!listEl) return;
+
+            if (lockBanner) {
+                const myPendingDeposit = state.riderDeposits.find(d => d.riderId === u.id && d.status === 'pending');
+                if (u.role === 'rider' && myPendingDeposit) {
+                    lockBanner.classList.remove('hidden');
+                    lockBanner.innerHTML = `<div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-xs font-extrabold text-amber-950">⏳ আপনার জমা (${formatMoney(myPendingDeposit.amount)}) অ্যাডমিন অনুমোদনের অপেক্ষায় আছে।</div>`;
+                } else {
+                    lockBanner.classList.add('hidden');
+                }
+            }
 
             const visibleOrders = state.orders.filter(o => {
                 if (isAdminActive()) return true;
@@ -2155,71 +2049,225 @@
                 return;
             }
 
-            listEl.innerHTML = visibleOrders.map(o => {
-                const isRiderRole = u.role === 'rider';
-                const isSellerRole = u.role === 'seller' || isAdminActive();
-                const isBuyerRole = u.role === 'buyer' || isAdminActive();
-                const isRejected = o.status === 'rejected' || o.sellerRejected;
-                const isCompleted = o.deliveryCompleted || o.status === 'delivered';
+            const riderAcc = state.accounts.find(a => a.id === u.id);
+            const riderPendingCollect = Number(riderAcc?.wallet?.pending || 0);
 
-                let statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-900">অ্যাডমিন অনুমোদনের অপেক্ষায়</span>`;
-                if (isRejected) statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-800">বাতিল / রিজেক্ট</span>`;
-                else if (isCompleted) statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800">ডেলিভারি সম্পন্ন</span>`;
-                else if (o.riderPickedUp) statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-indigo-100 text-indigo-800">পণ্য পিকআপ হয়েছে</span>`;
-                else if (o.riderComing) statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-sky-100 text-sky-800">রাইডার আসছেন</span>`;
-                else if (o.riderAvailable) statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-teal-100 text-teal-800">রাইডার যুক্ত হয়েছে</span>`;
-                else if (o.sellerAccepted) statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800">বিক্রেতা গ্রহণ করেছেন</span>`;
-                else if (o.adminPaymentApproved) statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-blue-100 text-blue-800">পেমেন্ট অনুমোদিত</span>`;
-
-                return `
-                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3 text-xs">
-                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                            <div>
-                                <span class="font-extrabold text-sm text-slate-900">#${o.id}</span>
-                                <span class="text-slate-400 mx-1">•</span>
-                                <span class="text-slate-500">${o.createdAt || ''}</span>
-                            </div>
-                            ${statusBadge}
+            listEl.innerHTML = `
+                ${(u.role === 'rider' && riderPendingCollect > 0) ? `
+                    <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div>
+                            <div class="font-extrabold text-emerald-950">🛵 আপনার সংগৃহীত ডেলিভারি টাকা জমা দিন</div>
+                            <div class="text-emerald-800 font-semibold">জমাযোগ্য মোট টাকা: <strong>${formatMoney(riderPendingCollect)}</strong></div>
                         </div>
-
-                        <div class="space-y-1">
-                            <div class="font-bold text-slate-800">ক্রেতা: ${o.buyerName} (${o.buyerPhone || '—'}) • ঠিকানা: ${o.buyerAddress || '—'}</div>
-                            <div class="text-slate-600">দোকান: <strong>${o.targetSellerName || '—'}</strong> • মোট বিল: <strong class="text-emerald-800">${formatMoney(o.totalAmount)}</strong> (পরিশোধ: ${formatMoney(o.paidAmount || 0)}, বাকি: ${formatMoney(o.dueAtDelivery || 0)})</div>
-                            <div class="text-slate-600">পণ্য: ${(o.items || []).map(it => `${it.name} × ${toBn(it.qty)}`).join(', ')}</div>
-                            ${o.riderName ? `<div class="text-indigo-800 font-bold">🛵 রাইডার: ${o.riderName}</div>` : ''}
-                            ${o.liveLocationActive ? `<div class="p-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 font-bold">📍 ${o.liveLocationCoords}</div>` : ''}
-                            ${o.rejectReason ? `<div class="p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-bold">কারণ: ${o.rejectReason}</div>` : ''}
-                        </div>
-
-                        <div class="flex flex-wrap items-center gap-2 pt-1">
-                            ${(isAdminActive() && o.hasRiderOrder && !o.adminPaymentApproved && !isRejected) ? `
-                                <button type="button" onclick="adminApproveOrderPayment('${o.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">✅ পেমেন্ট অনুমোদন</button>
-                                <button type="button" onclick="openRejectReasonModal('order', '${o.id}')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold">⛔ রিজেক্ট</button>
-                            ` : ''}
-
-                            ${(isSellerRole && !o.sellerAccepted && !isRejected && (o.adminPaymentApproved || !o.hasRiderOrder)) ? `
-                                <button type="button" onclick="sellerAcceptOrder('${o.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold">🏪 অর্ডার গ্রহণ করুন</button>
-                                <button type="button" onclick="openRejectReasonModal('order', '${o.id}')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold">⛔ বাতিল</button>
-                            ` : ''}
-
-                            ${(isSellerRole && o.hasRiderOrder && o.sellerAccepted && !o.riderAvailable && !isRejected) ? `
-                                <button type="button" onclick="sellerCallRider('${o.id}')" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold">🛵 রাইডার ডাকুন</button>
-                            ` : ''}
-
-                            ${(isRiderRole && o.hasRiderOrder && o.riderAvailable && !isCompleted && !isRejected) ? `
-                                ${!o.riderComing ? `<button type="button" onclick="riderUpdateStage('${o.id}', 'coming')" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold">🛵 রাইডার আসছেন</button>` : ''}
-                                ${o.riderComing && !o.riderPickedUp ? `<button type="button" onclick="riderUpdateStage('${o.id}', 'picked')" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">📦 পণ্য পিকআপ</button>` : ''}
-                                ${o.riderPickedUp && !o.deliveryCompleted ? `<button type="button" onclick="riderCompleteDelivery('${o.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold">✅ ডেলিভারি সম্পন্ন</button>` : ''}
-                            ` : ''}
-
-                            ${(isBuyerRole || isRiderRole || isSellerRole) ? `
-                                <button type="button" onclick="toggleOrderLiveLocation('${o.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold border border-slate-300">📍 ${o.liveLocationActive ? 'লোকেশন বন্ধ' : 'লাইভ লোকেশন'}</button>
-                                <button type="button" onclick="openOrderChatModal('${o.id}')" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-extrabold border border-indigo-200">💬 লাইভ চ্যাট (${toBn((o.chatMessages || []).length)})</button>
-                            ` : ''}
-                        </div>
+                        <button type="button" onclick="riderSubmitDepositToAdmin(${riderPendingCollect})" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold shadow">
+                            💰 অ্যাডমিনের কাছে টাকা জমা দিন
+                        </button>
                     </div>
-                `;
-            }).join('');
+                ` : ''}
+                ${visibleOrders.map(o => {
+                    const isRiderRole = u.role === 'rider';
+                    const isSellerRole = u.role === 'seller' || isAdminActive();
+                    const isBuyerRole = u.role === 'buyer' || isAdminActive();
+                    const isRejected = o.status === 'rejected' || o.sellerRejected;
+                    const isCompleted = o.deliveryCompleted || o.status === 'delivered';
+
+                    let statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-900">অ্যাডমিন অনুমোদনের অপেক্ষায়</span>`;
+                    if (isRejected) statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-800">বাতিল / রিজেক্ট</span>`;
+                    else if (isCompleted) statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800">ডেলিভারি সম্পন্ন</span>`;
+                    else if (o.riderPickedUp) statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-indigo-100 text-indigo-800">পণ্য পিকআপ হয়েছে</span>`;
+                    else if (o.riderComing) statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-sky-100 text-sky-800">রাইডার আসছেন</span>`;
+                    else if (o.riderAvailable) statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-teal-100 text-teal-800">রাইডার যুক্ত হয়েছে</span>`;
+                    else if (o.sellerAccepted) statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800">বিক্রেতা গ্রহণ করেছেন</span>`;
+                    else if (o.adminPaymentApproved) statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-blue-100 text-blue-800">পেমেন্ট অনুমোদিত</span>`;
+
+                    return `
+                        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3 text-xs">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                                <div>
+                                    <span class="font-extrabold text-sm text-slate-900">#${o.id}</span>
+                                    <span class="text-slate-400 mx-1">•</span>
+                                    <span class="text-slate-500">${o.createdAt || ''}</span>
+                                </div>
+                                ${statusBadge}
+                            </div>
+
+                            <div class="space-y-1">
+                                <div class="font-bold text-slate-800">ক্রেতা: ${o.buyerName} (${o.buyerPhone || '—'}) • ঠিকানা: ${o.buyerAddress || '—'}</div>
+                                <div class="text-slate-600">দোকান: <strong>${o.targetSellerName || '—'}</strong> • মোট বিল: <strong class="text-emerald-800">${formatMoney(o.totalAmount)}</strong> (পরিশোধ: ${formatMoney(o.paidAmount || 0)}, বাকি: ${formatMoney(o.dueAtDelivery || 0)})</div>
+                                <div class="text-slate-600">পণ্য: ${(o.items || []).map(it => `${it.name} × ${toBn(it.qty)}`).join(', ')}</div>
+                                ${o.riderName ? `<div class="text-indigo-800 font-bold">🛵 রাইডার: ${o.riderName}</div>` : ''}
+                                ${o.liveLocationActive ? `<div class="p-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 font-bold">📍 ${o.liveLocationCoords}</div>` : ''}
+                                ${o.rejectReason ? `<div class="p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-bold">কারণ: ${o.rejectReason}</div>` : ''}
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2 pt-1">
+                                ${(isAdminActive() && o.hasRiderOrder && !o.adminPaymentApproved && !isRejected) ? `
+                                    <button type="button" onclick="adminApproveOrderPayment('${o.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">✅ পেমেন্ট অনুমোদন</button>
+                                    <button type="button" onclick="openRejectReasonModal('order', '${o.id}')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold">⛔ রিজেক্ট</button>
+                                ` : ''}
+
+                                ${(isSellerRole && !o.sellerAccepted && !isRejected && (o.adminPaymentApproved || !o.hasRiderOrder)) ? `
+                                    <button type="button" onclick="sellerAcceptOrder('${o.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold">🏪 অর্ডার গ্রহণ করুন</button>
+                                    <button type="button" onclick="openRejectReasonModal('order', '${o.id}')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold">⛔ বাতিল</button>
+                                ` : ''}
+
+                                ${(isSellerRole && o.hasRiderOrder && o.sellerAccepted && !o.riderAvailable && !isRejected) ? `
+                                    <button type="button" onclick="sellerCallRider('${o.id}')" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold">🛵 রাইডার ডাকুন</button>
+                                ` : ''}
+
+                                ${(isRiderRole && o.hasRiderOrder && o.riderAvailable && !isCompleted && !isRejected) ? `
+                                    ${!o.riderComing ? `<button type="button" onclick="riderUpdateStage('${o.id}', 'coming')" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold">🛵 রাইডার আসছেন</button>` : ''}
+                                    ${o.riderComing && !o.riderPickedUp ? `<button type="button" onclick="riderUpdateStage('${o.id}', 'picked')" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">📦 পণ্য পিকআপ</button>` : ''}
+                                    ${o.riderPickedUp && !o.deliveryCompleted ? `<button type="button" onclick="riderCompleteDelivery('${o.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold">✅ ডেলিভারি সম্পন্ন</button>` : ''}
+                                ` : ''}
+
+                                ${(isBuyerRole || isRiderRole || isSellerRole) ? `
+                                    <button type="button" onclick="toggleOrderLiveLocation('${o.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold border border-slate-300">📍 ${o.liveLocationActive ? 'লোকেশন বন্ধ' : 'লাইভ লোকেশন'}</button>
+                                    <button type="button" onclick="openOrderChatModal('${o.id}')" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-extrabold border border-indigo-200">💬 লাইভ চ্যাট (${toBn((o.chatMessages || []).length)})</button>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('')}
+            `;
+        }
+
+        function riderSubmitDepositToAdmin(amount) {
+            const u = state.currentUser;
+            const acc = state.accounts.find(a => a.id === u.id);
+            if (!acc || amount <= 0) return;
+            acc.wallet = acc.wallet || createEmptyWallet();
+            const depAmt = Math.min(Number(acc.wallet.pending || 0), Number(amount));
+            acc.wallet.pending = Math.max(0, Number(acc.wallet.pending || 0) - depAmt);
+
+            const relatedOrder = state.orders.find(o => o.hasRiderOrder && o.deliveryCompleted && o.riderId === acc.id);
+            const productAmount = Number(relatedOrder?.subtotal ?? depAmt);
+            const deliveryFeeAmount = Number(relatedOrder?.deliveryCharge ?? (state.settings.deliveryCharge || 40));
+
+            const depId = 'DEP-' + Math.floor(1000 + Math.random() * 8999);
+            state.riderDeposits.unshift({
+                id: depId,
+                riderId: acc.id,
+                riderName: acc.name,
+                sellerId: relatedOrder?.targetSellerId || 'acc_seller_1',
+                sellerName: relatedOrder?.targetSellerName || 'তাজা মৎস্য ও সবজি ঘর',
+                orderId: relatedOrder?.id || '',
+                amount: depAmt,
+                productAmount,
+                deliveryFeeAmount,
+                status: 'pending',
+                time: `আজ, ${nowBnTime()}`
+            });
+            recordHistoryEntry({ category: 'রাইডার টাকা জমা', title: `রাইডার ${acc.name} অ্যাডমিনের কাছে ${formatMoney(depAmt)} টাকা জমা দিয়েছেন`, actor: acc.name, amount: depAmt, decision: 'pending', userIds: [acc.id] });
+            saveState();
+            syncAllUI();
+            triggerMobileFrontNotification('রাইডার টাকা জমা দেওয়া হয়েছে', `${formatMoney(depAmt)} জমা অ্যাডমিন অনুমোদনের অপেক্ষায় আছে।`, 'alert', { forAdmin: true });
+        }
+
+        function openDepositOkCalcModal(depId) {
+            if (!isAdminActive()) return;
+            const dep = state.riderDeposits.find(d => d.id === depId);
+            if (!dep) return;
+            const prodBase = Number(dep.productAmount ?? dep.amount ?? 0);
+            const delBase = Number(dep.deliveryFeeAmount ?? state.settings.deliveryCharge ?? 40);
+            const defSellerPct = Number(state.settings.sellerProductCutPct ?? 5);
+            const defRiderPct = Number(state.settings.riderDeliveryCutPct ?? 10);
+
+            state.pendingDepositOkDraft = { depId };
+            document.getElementById('depositOkCalcBody').innerHTML = `
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                    <div class="font-extrabold text-slate-900">রাইডার: ${dep.riderName} • জমা: <strong>${formatMoney(dep.amount)}</strong></div>
+                    <div class="text-slate-600">বিক্রেতা: <strong>${dep.sellerName || 'বিক্রেতা'}</strong> • পণ্যের মূল্য: <strong>${formatMoney(prodBase)}</strong> • ডেলিভারি চার্জ: <strong>${formatMoney(delBase)}</strong></div>
+                </div>
+                <div class="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">বিক্রেতার পার্সেন্টেজ বাদ (%)</label>
+                        <input type="number" id="calcSellerCutPct" min="0" max="100" step="0.5" value="${defSellerPct}" oninput="recalculateDepositOkPreview()" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-extrabold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">রাইডারের পার্সেন্টেজ বাদ (%)</label>
+                        <input type="number" id="calcRiderCutPct" min="0" max="100" step="0.5" value="${defRiderPct}" oninput="recalculateDepositOkPreview()" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-extrabold">
+                    </div>
+                </div>
+                <div id="depositOkCalcResultBox" class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs space-y-1.5"></div>
+                <div class="flex items-center gap-2 pt-1">
+                    <button type="button" onclick="closeDepositOkCalcModal()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs">বাতিল</button>
+                    <button type="button" onclick="confirmDepositOkAndCreditWallets()" class="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold rounded-xl text-xs shadow">✅ ওয়ালেটে টাকা যুক্ত করুন</button>
+                </div>
+            `;
+            recalculateDepositOkPreview();
+            document.getElementById('depositOkCalcModal').classList.remove('hidden');
+        }
+
+        function closeDepositOkCalcModal() {
+            state.pendingDepositOkDraft = null;
+            document.getElementById('depositOkCalcModal').classList.add('hidden');
+        }
+
+        function recalculateDepositOkPreview() {
+            const draft = state.pendingDepositOkDraft;
+            if (!draft) return;
+            const dep = state.riderDeposits.find(d => d.id === draft.depId);
+            if (!dep) return;
+            const prodBase = Number(dep.productAmount ?? dep.amount ?? 0);
+            const delBase = Number(dep.deliveryFeeAmount ?? state.settings.deliveryCharge ?? 40);
+            const sPct = Math.max(0, Math.min(100, Number(document.getElementById('calcSellerCutPct')?.value) || 0));
+            const rPct = Math.max(0, Math.min(100, Number(document.getElementById('calcRiderCutPct')?.value) || 0));
+
+            const sellerCut = Math.round((prodBase * sPct) / 100);
+            const sellerNet = Math.max(0, prodBase - sellerCut);
+            const riderCut = Math.round((delBase * rPct) / 100);
+            const riderNet = Math.max(0, delBase - riderCut);
+
+            draft.sPct = sPct;
+            draft.rPct = rPct;
+            draft.sellerNet = sellerNet;
+            draft.riderNet = riderNet;
+            draft.sellerCut = sellerCut;
+            draft.riderCut = riderCut;
+
+            document.getElementById('depositOkCalcResultBox').innerHTML = `
+                <div class="flex justify-between"><span>বিক্রেতা পাবেন (${formatMoney(prodBase)} - ${toBn(sPct)}%):</span><strong class="text-emerald-800">${formatMoney(sellerNet)}</strong></div>
+                <div class="flex justify-between"><span>রাইডার পাবেন (${formatMoney(delBase)} - ${toBn(rPct)}%):</span><strong class="text-indigo-800">${formatMoney(riderNet)}</strong></div>
+                <div class="flex justify-between text-slate-500 border-t border-emerald-200 pt-1"><span>মোট কর্তন (বিক্রেতা + রাইডার):</span><strong>${formatMoney(sellerCut + riderCut)}</strong></div>
+            `;
+        }
+
+        function confirmDepositOkAndCreditWallets() {
+            if (!isAdminActive()) return;
+            const draft = state.pendingDepositOkDraft;
+            if (!draft) return;
+            const dep = state.riderDeposits.find(d => d.id === draft.depId);
+            if (!dep) return;
+
+            dep.status = 'approved';
+            const sellerAcc = state.accounts.find(a => a.id === dep.sellerId || a.role === 'seller');
+            if (sellerAcc && Number(draft.sellerNet) > 0) {
+                sellerAcc.wallet = sellerAcc.wallet || createEmptyWallet();
+                sellerAcc.wallet.balance = Number(sellerAcc.wallet.balance || 0) + Number(draft.sellerNet);
+                sellerAcc.wallet.totalCredit = Number(sellerAcc.wallet.totalCredit || 0) + Number(draft.sellerNet);
+                sellerAcc.wallet.ledger.unshift({ id: 'WLG-' + Date.now() + '-S', title: `রাইডার জমা #${dep.id} থেকে বিক্রেতা নেট আয় (${toBn(draft.sPct)}% বাদ)`, amount: Number(draft.sellerNet), time: nowBnTime() });
+            }
+
+            const riderAcc = state.accounts.find(a => a.id === dep.riderId || a.role === 'rider');
+            if (riderAcc && Number(draft.riderNet) > 0) {
+                riderAcc.wallet = riderAcc.wallet || createEmptyWallet();
+                riderAcc.wallet.balance = Number(riderAcc.wallet.balance || 0) + Number(draft.riderNet);
+                riderAcc.wallet.totalCredit = Number(riderAcc.wallet.totalCredit || 0) + Number(draft.riderNet);
+                riderAcc.wallet.ledger.unshift({ id: 'WLG-' + Date.now() + '-R', title: `রাইডার জমা #${dep.id} থেকে ডেলিভারি আয় (${toBn(draft.rPct)}% বাদ)`, amount: Number(draft.riderNet), time: nowBnTime() });
+            }
+
+            recordHistoryEntry({
+                category: 'রাইডার জমা অনুমোদন',
+                title: `অ্যাডমিন রাইডার জমা #${dep.id} অনুমোদন করেছেন • বিক্রেতা ওয়ালেট: +${formatMoney(draft.sellerNet)}, রাইডার ওয়ালেট: +${formatMoney(draft.riderNet)}`,
+                actor: 'অ্যাডমিন', amount: dep.amount, decision: 'accepted',
+                userIds: [dep.riderId, dep.sellerId].filter(Boolean)
+            });
+
+            saveState();
+            closeDepositOkCalcModal();
+            syncAllUI();
+            triggerMobileFrontNotification('রাইডার জমা ও পার্সেন্টেজ হিসাব সম্পন্ন', `বিক্রেতা ওয়ালেটে ${formatMoney(draft.sellerNet)} এবং রাইডার ওয়ালেটে ${formatMoney(draft.riderNet)} যুক্ত হয়েছে।`, 'alert', { userIds: [dep.riderId, dep.sellerId].filter(Boolean) });
         }
 
         function adminApproveOrderPayment(orderId) {
@@ -2264,17 +2312,8 @@
         function riderUpdateStage(orderId, stage) {
             const o = state.orders.find(x => x.id === orderId);
             if (!o) return;
-            if (stage === 'coming') {
-                o.riderComing = true;
-                o.riderStage = 'coming';
-                o.status = 'rider_coming';
-                showToast('রাইডার আসছেন আপডেট হয়েছে', '🛵');
-            } else if (stage === 'picked') {
-                o.riderPickedUp = true;
-                o.riderStage = 'picked';
-                o.status = 'picked_up';
-                showToast('পণ্য পিকআপ সম্পন্ন হয়েছে', '📦');
-            }
+            if (stage === 'coming') { o.riderComing = true; o.riderStage = 'coming'; o.status = 'rider_coming'; showToast('রাইডার আসছেন আপডেট হয়েছে', '🛵'); }
+            else if (stage === 'picked') { o.riderPickedUp = true; o.riderStage = 'picked'; o.status = 'picked_up'; showToast('পণ্য পিকআপ সম্পন্ন হয়েছে', '📦'); }
             saveState();
             syncAllUI();
         }
@@ -2328,10 +2367,7 @@
             renderChatMessages(o);
             document.getElementById('orderChatModal').classList.remove('hidden');
         }
-        function closeOrderChatModal() {
-            state.activeChatOrderId = null;
-            document.getElementById('orderChatModal').classList.add('hidden');
-        }
+        function closeOrderChatModal() { state.activeChatOrderId = null; document.getElementById('orderChatModal').classList.add('hidden'); }
         function renderChatMessages(o) {
             const box = document.getElementById('chatMessagesBox');
             const msgs = o.chatMessages || [];
@@ -2355,7 +2391,7 @@
             renderOrdersTab();
         }
 
-        // Seller Add Product helpers
+        // Seller Add Product
         function setNewProductRiderMode(hasRider) {
             state.newProductHasRider = Boolean(hasRider);
             const yesBtn = document.getElementById('riderChoiceYesBtn');
@@ -2382,9 +2418,7 @@
             e.preventDefault();
             if (!ensureVerifiedForAction('পণ্য যোগ করা')) return;
             const u = state.currentUser;
-            if (!u || (u.role !== 'seller' && !isAdminActive())) {
-                return showToast('শুধুমাত্র বিক্রেতা পণ্য যোগ করতে পারেন!', '🔒');
-            }
+            if (!u || (u.role !== 'seller' && !isAdminActive())) return showToast('শুধুমাত্র বিক্রেতা পণ্য যোগ করতে পারেন!', '🔒');
             const name = (document.getElementById('prodNameInput')?.value || '').trim();
             const category = document.getElementById('prodCategoryInput')?.value || 'মাছ';
             const price = Math.max(1, Number(document.getElementById('prodPriceInput')?.value) || 0);
@@ -2402,14 +2436,10 @@
 
             const newProd = {
                 id: 'PRD-' + Date.now() + '-' + Math.floor(100 + Math.random() * 900),
-                name, category, price, unit, stock,
-                hiddenBySeller: false,
+                name, category, price, unit, stock, hiddenBySeller: false,
                 desc: desc || 'তাজা ও মানসম্মত বাজারের পণ্য।',
                 img: state.newProductImg || getCategoryFallbackImg(category),
-                sellerId: u.id,
-                sellerName: u.name,
-                hasRider: state.newProductHasRider !== false,
-                sellerPayment
+                sellerId: u.id, sellerName: u.name, hasRider: state.newProductHasRider !== false, sellerPayment
             };
             state.products.unshift(newProd);
             recordHistoryEntry({ category: 'নতুন পণ্য প্রকাশ', title: `${u.name} "${name}" (${formatMoney(price)}/${unit}) প্রকাশ করেছেন`, actor: u.name, amount: price, decision: 'accepted', userIds: [u.id] });
@@ -2426,9 +2456,7 @@
             const u = state.currentUser;
             const prod = state.products.find(p => p.id === productId);
             if (!prod || !u) return;
-            if (!isAdminActive() && prod.sellerId !== u.id) {
-                return showToast('শুধুমাত্র এই পণ্যের বিক্রেতা বা অ্যাডমিন অফ/অন করতে পারবেন!', '🔒');
-            }
+            if (!isAdminActive() && prod.sellerId !== u.id) return showToast('শুধুমাত্র এই পণ্যের বিক্রেতা বা অ্যাডমিন অফ/অন করতে পারবেন!', '🔒');
             prod.hiddenBySeller = !Boolean(prod.hiddenBySeller);
             saveState();
             syncAllUI();
@@ -2440,9 +2468,7 @@
             const idx = state.products.findIndex(p => p.id === productId);
             if (idx === -1 || !u) return;
             const prod = state.products[idx];
-            if (!isAdminActive() && prod.sellerId !== u.id) {
-                return showToast('শুধুমাত্র এই পণ্যের বিক্রেতা বা অ্যাডমিন ডিলিট করতে পারবেন!', '🔒');
-            }
+            if (!isAdminActive() && prod.sellerId !== u.id) return showToast('শুধুমাত্র এই পণ্যের বিক্রেতা বা অ্যাডমিন ডিলিট করতে পারবেন!', '🔒');
             state.products.splice(idx, 1);
             state.cart = state.cart.filter(c => c.productId !== productId);
             recordHistoryEntry({ category: 'পণ্য ডিলিট', title: `${u.name} "${prod.name}" পণ্যটি ডিলিট করেছেন`, actor: u.name, amount: prod.price || 0, decision: 'rejected', reason: 'মালিক বা অ্যাডমিন কর্তৃক ডিলিট', userIds: [prod.sellerId, u.id].filter(Boolean) });
@@ -2455,30 +2481,15 @@
             const u = state.currentUser;
             const block = document.getElementById('nonSellerAddBlock');
             const ws = document.getElementById('sellerAddWorkspace');
-            if (u.role !== 'seller' && !isAdminActive()) {
-                block.classList.remove('hidden');
-                ws.classList.add('hidden');
-                return;
-            }
-            block.classList.add('hidden');
-            ws.classList.remove('hidden');
+            if (u.role !== 'seller' && !isAdminActive()) { block.classList.remove('hidden'); ws.classList.add('hidden'); return; }
+            block.classList.add('hidden'); ws.classList.remove('hidden');
 
-            document.getElementById('sellerPackageStatusCard').innerHTML = `
-                <div class="flex items-center justify-between text-xs">
-                    <span class="font-extrabold text-slate-800">👑 বিক্রেতা প্যাকেজ স্ট্যাটাস</span>
-                    <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold">সক্রিয়</span>
-                </div>
-            `;
+            document.getElementById('sellerPackageStatusCard').innerHTML = `<div class="flex items-center justify-between text-xs"><span class="font-extrabold text-slate-800">👑 বিক্রেতা প্যাকেজ স্ট্যাটাস</span><span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold">সক্রিয়</span></div>`;
             document.getElementById('sellerPackageOptionsGrid').innerHTML = [
                 { months: 1, price: state.settings.pkg1MonthPrice || 400 },
                 { months: 2, price: state.settings.pkg2MonthPrice || 750 },
                 { months: 3, price: state.settings.pkg3MonthPrice || 1050 }
-            ].map(pkg => `
-                <button type="button" onclick="openUnifiedPayModal('package', ${pkg.months}, ${pkg.price})" class="p-3 rounded-2xl border border-slate-200 hover:border-emerald-500 bg-slate-50 text-left transition">
-                    <div class="text-xs font-extrabold text-slate-900">${toBn(pkg.months)} মাসের প্যাকেজ</div>
-                    <div class="text-sm font-extrabold text-emerald-700 mt-0.5">${formatMoney(pkg.price)}</div>
-                </button>
-            `).join('');
+            ].map(pkg => `<button type="button" onclick="openUnifiedPayModal('package', ${pkg.months}, ${pkg.price})" class="p-3 rounded-2xl border border-slate-200 hover:border-emerald-500 bg-slate-50 text-left transition"><div class="text-xs font-extrabold text-slate-900">${toBn(pkg.months)} মাসের প্যাকেজ</div><div class="text-sm font-extrabold text-emerald-700 mt-0.5">${formatMoney(pkg.price)}</div></button>`).join('');
 
             const myProds = state.products.filter(p => isAdminActive() || p.sellerId === u.id);
             document.getElementById('sellerMyProductsList').innerHTML = myProds.length
@@ -2489,17 +2500,11 @@
                         <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                             <div class="flex items-center gap-2.5 min-w-0">
                                 <img src="${p.img || getCategoryFallbackImg(p.category)}" class="w-11 h-11 rounded-lg object-cover shrink-0">
-                                <div class="min-w-0">
-                                    <div class="font-bold text-slate-800 truncate">${p.name}</div>
-                                    <div class="text-[11px] text-slate-500">${formatMoney(p.price)}/${p.unit} • স্টক: ${toBn(p.stock)}</div>
-                                </div>
+                                <div class="min-w-0"><div class="font-bold text-slate-800 truncate">${p.name}</div><div class="text-[11px] text-slate-500">${formatMoney(p.price)}/${p.unit} • স্টক: ${toBn(p.stock)}</div></div>
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
                                 <span class="px-2 py-0.5 rounded-full font-bold text-[10px] ${isHidden ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'}">${isHidden ? 'অফ আছে' : 'লাইভ'}</span>
-                                ${canControl ? `
-                                    <button type="button" onclick="toggleProductVisibility('${p.id}')" class="px-2 py-1 rounded-lg font-extrabold text-[10px] ${isHidden ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-slate-950'}">${isHidden ? '🟢 অন' : '⏸️ অফ'}</button>
-                                    <button type="button" onclick="deleteSellerProduct('${p.id}')" class="px-2 py-1 rounded-lg bg-rose-600 text-white font-extrabold text-[10px]">🗑️ ডিলিট</button>
-                                ` : ''}
+                                ${canControl ? `<button type="button" onclick="toggleProductVisibility('${p.id}')" class="px-2 py-1 rounded-lg font-extrabold text-[10px] ${isHidden ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-slate-950'}">${isHidden ? '🟢 অন' : '⏸️ অফ'}</button><button type="button" onclick="deleteSellerProduct('${p.id}')" class="px-2 py-1 rounded-lg bg-rose-600 text-white font-extrabold text-[10px]">🗑️ ডিলিট</button>` : ''}
                             </div>
                         </div>
                     `;
@@ -2507,19 +2512,14 @@
                 : `<p class="text-xs text-slate-400">কোনো পণ্য নেই।</p>`;
         }
 
-        // =========================================================
-        // 6. WALLET, WITHDRAW, LOGIN, FORGOT PASSWORD, REGISTER & ADMIN
-        // =========================================================
+        // Wallet & Withdraw
         function renderDedicatedWalletTab() {
             const u = state.currentUser;
             const acc = state.accounts.find(a => a.id === u.id) || u;
             const w = acc.wallet || createEmptyWallet();
             document.getElementById('dedicatedWalletCard').innerHTML = `
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <div class="text-xs text-emerald-300 font-bold">👛 ওয়ালেট ব্যালেন্স</div>
-                        <h2 class="text-lg font-extrabold">${acc.name}</h2>
-                    </div>
+                    <div><div class="text-xs text-emerald-300 font-bold">👛 ওয়ালেট ব্যালেন্স</div><h2 class="text-lg font-extrabold">${acc.name}</h2></div>
                     <div class="text-2xl font-extrabold text-emerald-300">${formatMoney(w.balance || 0)}</div>
                 </div>
                 <div class="grid grid-cols-2 gap-2 text-xs">
@@ -2569,6 +2569,7 @@
             triggerMobileFrontNotification('উইথড্র রিকোয়েস্ট পাঠানো হয়েছে', `${formatMoney(amt)} উইথড্র রিকোয়েস্ট অ্যাডমিনের কাছে গেছে।`, 'alert', { forAdmin: true });
         }
 
+        // Auth, NID & Registration
         function toggleForgotPasswordPanel(forceState) {
             const box = document.getElementById('forgotPasswordBox');
             if (!box) return;
@@ -2627,6 +2628,37 @@
             triggerMobileFrontNotification('লগইন সফল হয়েছে', `স্বাগতম, ${found.name}!`, 'alert');
         }
 
+        function handleNidImageUpload(e) {
+            readFileAsDataUrl(e.target.files?.[0], dataUrl => {
+                state.nidUploadImg = dataUrl;
+                showToast('এনআইডি ছবি যুক্ত হয়েছে', '🪪');
+            });
+        }
+
+        function handleNidSubmit(e) {
+            e.preventDefault();
+            const u = state.currentUser;
+            const acc = state.accounts.find(a => a.id === u.id);
+            const nidNum = (document.getElementById('nidNumberInput')?.value || '').trim();
+            if (!nidNum) return showToast('এনআইডি নম্বর লিখুন!', '⚠️');
+            const imgData = state.nidUploadImg || makeIdCardSvg('NID SUBMITTED', `NO: ${nidNum}`, '🪪');
+            if (acc) {
+                acc.nidNumber = nidNum;
+                acc.nidImg = imgData;
+                acc.nidStatus = 'verified';
+                acc.approved = true;
+            }
+            state.currentUser.nidNumber = nidNum;
+            state.currentUser.nidImg = imgData;
+            state.currentUser.nidStatus = 'verified';
+            state.currentUser.approved = true;
+            recordHistoryEntry({ category: 'এনআইডি ভেরিফিকেশন', title: `${u.name} এনআইডি (${nidNum}) জমা দিয়ে ভেরিফাইড হয়েছেন`, actor: u.name, decision: 'accepted', userIds: [u.id] });
+            state.nidUploadImg = '';
+            saveState();
+            syncAllUI();
+            triggerMobileFrontNotification('এনআইডি ভেরিফিকেশন সম্পন্ন', 'এখন আপনি সব ফিচার ব্যবহার করতে পারবেন।', 'alert');
+        }
+
         function selectRoleInRegistration(role) {
             const sel = document.getElementById('regRoleSelect');
             if (sel) sel.value = role;
@@ -2674,10 +2706,7 @@
                 document.getElementById('regIdCardPreviewBox').classList.remove('hidden');
             });
         }
-        function clearRegIdCard() {
-            state.regIdCardImg = '';
-            document.getElementById('regIdCardPreviewBox').classList.add('hidden');
-        }
+        function clearRegIdCard() { state.regIdCardImg = ''; document.getElementById('regIdCardPreviewBox').classList.add('hidden'); }
         function handleRegSlipUpload(e) {
             readFileAsDataUrl(e.target.files?.[0], dataUrl => {
                 state.regSlipImg = dataUrl;
@@ -2712,18 +2741,13 @@
             state.accounts.push(newAcc);
             state.registrationRequests.unshift({
                 id: 'REG-' + Math.floor(1000 + Math.random() * 8999),
-                accountId: newAccId, role, name, age, phone, address, fee,
-                idCardImg,
+                accountId: newAccId, role, name, age, phone, address, fee, idCardImg,
                 paymentProof: {
-                    channel: state.regChannel,
-                    last4: (document.getElementById('regLast4')?.value || '').trim(),
+                    channel: state.regChannel, last4: (document.getElementById('regLast4')?.value || '').trim(),
                     trxId: (document.getElementById('regTrxId')?.value || '').trim().toUpperCase(),
-                    amount: fee,
-                    bankSlipImg: state.regSlipImg,
-                    bankNote: (document.getElementById('regBankNote')?.value || '').trim()
+                    amount: fee, bankSlipImg: state.regSlipImg, bankNote: (document.getElementById('regBankNote')?.value || '').trim()
                 },
-                status: 'pending',
-                time: `আজ, ${nowBnTime()}`
+                status: 'pending', time: `আজ, ${nowBnTime()}`
             });
 
             recordHistoryEntry({ category: 'নতুন অ্যাকাউন্ট', title: `${name} (${ROLE_META[role]?.short || role}) ${formatMoney(fee)} ফি দিয়ে রেজিস্ট্রেশন করেছেন`, actor: name, amount: fee, decision: 'pending', userIds: [newAccId] });
@@ -2740,7 +2764,7 @@
             triggerMobileFrontNotification('রেজিস্ট্রেশন অনুরোধ পাঠানো হয়েছে', `অ্যাডমিন অনুমোদন দিলে ${name}-এর অ্যাকাউন্ট সক্রিয় হবে।`, 'alert', { forAdmin: true });
         }
 
-        // Unified Payment Modal (Package / etc.)
+        // Unified Payment Modal
         function openUnifiedPayModal(type, months, amount) {
             state.uPayContext = { type, months, amount };
             state.uPayChannel = 'বিকাশ';
@@ -2756,10 +2780,7 @@
             selectUPayChannel('বিকাশ');
             document.getElementById('unifiedPayModal').classList.remove('hidden');
         }
-        function closeUnifiedPayModal() {
-            state.uPayContext = null;
-            document.getElementById('unifiedPayModal').classList.add('hidden');
-        }
+        function closeUnifiedPayModal() { state.uPayContext = null; document.getElementById('unifiedPayModal').classList.add('hidden'); }
         function selectUPayChannel(ch) {
             state.uPayChannel = ch;
             document.querySelectorAll('.up-ch-btn').forEach(btn => {
@@ -2786,15 +2807,11 @@
             state.packageRequests.unshift({
                 id: reqId, userId: u.id, userName: u.name, months: ctx.months, amount: ctx.amount,
                 paymentProof: {
-                    channel: state.uPayChannel,
-                    last4: (document.getElementById('uPayLast4').value || '').trim(),
+                    channel: state.uPayChannel, last4: (document.getElementById('uPayLast4').value || '').trim(),
                     trxId: (document.getElementById('uPayTrxId').value || '').trim().toUpperCase(),
-                    amount: ctx.amount,
-                    bankSlipImg: state.uPaySlipImg,
-                    bankNote: (document.getElementById('uPayBankNote').value || '').trim()
+                    amount: ctx.amount, bankSlipImg: state.uPaySlipImg, bankNote: (document.getElementById('uPayBankNote').value || '').trim()
                 },
-                status: 'pending',
-                time: `আজ, ${nowBnTime()}`
+                status: 'pending', time: `আজ, ${nowBnTime()}`
             });
             recordHistoryEntry({ category: 'প্যাকেজ অনুরোধ', title: `${u.name} ${toBn(ctx.months)} মাসের প্যাকেজের জন্য ${formatMoney(ctx.amount)} প্রুফ জমা দিয়েছেন`, actor: u.name, amount: ctx.amount, decision: 'pending', userIds: [u.id] });
             saveState();
@@ -2810,10 +2827,7 @@
             document.getElementById('rejectTargetSummary').textContent = `বাতিল / রিজেক্ট আইডি: ${targetId}`;
             document.getElementById('rejectReasonModal').classList.remove('hidden');
         }
-        function closeRejectReasonModal() {
-            state.rejectContext = null;
-            document.getElementById('rejectReasonModal').classList.add('hidden');
-        }
+        function closeRejectReasonModal() { state.rejectContext = null; document.getElementById('rejectReasonModal').classList.add('hidden'); }
         function confirmRejectWithReason(e) {
             e.preventDefault();
             const ctx = state.rejectContext;
@@ -2822,17 +2836,13 @@
             if (ctx.kind === 'order') {
                 const o = state.orders.find(x => x.id === ctx.targetId);
                 if (o) {
-                    o.status = 'rejected';
-                    o.sellerRejected = true;
-                    o.rejectReason = reason;
+                    o.status = 'rejected'; o.sellerRejected = true; o.rejectReason = reason;
                     recordHistoryEntry({ category: 'অর্ডার বাতিল', title: `অর্ডার #${o.id} বাতিল হয়েছে (${reason})`, actor: state.currentUser?.name || 'অ্যাডমিন', amount: o.totalAmount, decision: 'rejected', reason, userIds: [o.buyerId, o.targetSellerId].filter(Boolean) });
                 }
             } else if (ctx.kind === 'ad') {
                 const ad = state.ads.find(x => x.id === ctx.targetId);
                 if (ad) {
-                    ad.status = 'rejected';
-                    ad.active = false;
-                    ad.rejectReason = reason;
+                    ad.status = 'rejected'; ad.active = false; ad.rejectReason = reason;
                     recordHistoryEntry({ category: 'বিজ্ঞাপন রিজেক্ট', title: `বিজ্ঞাপন "${ad.text.slice(0, 25)}" রিজেক্ট হয়েছে (${reason})`, actor: 'অ্যাডমিন', amount: ad.fee, decision: 'rejected', reason, userIds: [ad.ownerId] });
                 }
             }
@@ -2842,14 +2852,12 @@
             triggerMobileFrontNotification('বাতিল / রিজেক্ট সম্পন্ন হয়েছে', reason, 'reject');
         }
 
-        // Admin Approvals & Directory
+        // Admin Approvals & Settings
         function adminApproveAd(adId) {
             if (!isAdminActive()) return;
             const ad = state.ads.find(a => a.id === adId);
             if (!ad) return;
-            ad.status = 'approved';
-            ad.active = true;
-            ad.manualOn = true;
+            ad.status = 'approved'; ad.active = true; ad.manualOn = true;
             ad.expiresAt = Date.now() + (Number(ad.days || 1) * ONE_DAY_MS);
             recordHistoryEntry({ category: 'বিজ্ঞাপন অনুমোদন', title: `অ্যাডমিন "${ad.ownerName}"-এর বিজ্ঞাপন অনুমোদন করেছেন`, actor: 'অ্যাডমিন', amount: ad.fee, decision: 'accepted', userIds: [ad.ownerId] });
             saveState();
@@ -2864,8 +2872,7 @@
             req.status = 'approved';
             const acc = state.accounts.find(a => a.id === req.accountId);
             if (acc) {
-                acc.approved = true;
-                acc.nidStatus = 'verified';
+                acc.approved = true; acc.nidStatus = 'verified';
                 if (state.currentUser?.id === acc.id) state.currentUser.approved = true;
             }
             recordHistoryEntry({ category: 'অ্যাকাউন্ট অনুমোদন', title: `অ্যাডমিন "${req.name}"-এর অ্যাকাউন্ট অনুমোদন করেছেন`, actor: 'অ্যাডমিন', amount: req.fee, decision: 'accepted', userIds: [req.accountId] });
@@ -2907,17 +2914,31 @@
             const req = state.passwordResetRequests.find(r => r.id === reqId);
             if (!req) return;
             const newPass = String(Math.floor(100000 + Math.random() * 900000));
-            req.status = 'reset';
-            req.tempPassword = newPass;
+            req.status = 'reset'; req.tempPassword = newPass;
             const acc = state.accounts.find(a => a.phone === req.phone);
-            if (acc) {
-                acc.password = newPass;
-                acc.wrongAttempts = 0;
-            }
+            if (acc) { acc.password = newPass; acc.wrongAttempts = 0; }
             recordHistoryEntry({ category: 'পাসওয়ার্ড রিসেট সম্পন্ন', title: `অ্যাডমিন ${req.phone} নম্বরের নতুন পাসওয়ার্ড (${newPass}) সেট করেছেন`, actor: 'অ্যাডমিন', amount: 0, decision: 'accepted', userIds: acc ? [acc.id] : [] });
             saveState();
             syncAllUI();
             showToast(`নতুন পাসওয়ার্ড: ${newPass}`, '🔑');
+        }
+
+        function saveAdminSettingsFromPanel() {
+            if (!isAdminActive()) return;
+            state.settings.deliveryCharge = Math.max(0, Number(document.getElementById('setDeliveryCharge')?.value) || 40);
+            state.settings.riderDeliveryCutPct = Math.max(0, Math.min(100, Number(document.getElementById('setRiderCutPct')?.value) || 10));
+            state.settings.sellerProductCutPct = Math.max(0, Math.min(100, Number(document.getElementById('setSellerCutPct')?.value) || 5));
+            state.settings.adDailyRate = Math.max(1, Number(document.getElementById('setAdDailyRate')?.value) || 50);
+            state.settings.buyerFee = Math.max(0, Number(document.getElementById('setBuyerFee')?.value) || 100);
+            state.settings.sellerFee = Math.max(0, Number(document.getElementById('setSellerFee')?.value) || 500);
+            state.settings.riderFee = Math.max(0, Number(document.getElementById('setRiderFee')?.value) || 300);
+            state.settings.bkash = (document.getElementById('setBkash')?.value || state.settings.bkash).trim();
+            state.settings.nagad = (document.getElementById('setNagad')?.value || state.settings.nagad).trim();
+            state.settings.rocket = (document.getElementById('setRocket')?.value || state.settings.rocket).trim();
+            state.settings.bank = (document.getElementById('setBank')?.value || state.settings.bank).trim();
+            saveState();
+            syncAllUI();
+            showToast('অ্যাডমিন সেটিংস সেভ হয়েছে', '⚙️');
         }
 
         function renderAccountTab() {
@@ -2932,6 +2953,26 @@
                     <span class="px-2.5 py-1 rounded-full text-xs font-bold ${acc.nidStatus === 'verified' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">${acc.nidStatus === 'verified' ? '✅ ভেরিফাইড' : '🪪 এনআইডি বাকি'}</span>
                 </div>
             `;
+
+            const nidCard = document.getElementById('nidSubmissionCard');
+            if (nidCard) {
+                if (!isAdminActive() && acc.nidStatus !== 'verified') {
+                    nidCard.classList.remove('hidden');
+                    nidCard.innerHTML = `
+                        <h3 class="text-sm font-extrabold text-amber-950">🪪 এনআইডি কার্ড সাবমিট করুন</h3>
+                        <form onsubmit="handleNidSubmit(event)" class="space-y-2.5 text-xs">
+                            <input type="text" id="nidNumberInput" required placeholder="আপনার এনআইডি নম্বর লিখুন" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold">
+                            <label class="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-50 text-amber-900 border border-amber-300 rounded-xl font-bold cursor-pointer">
+                                <span>📸 এনআইডি ছবি আপলোড</span>
+                                <input type="file" accept="image/*" class="hidden" onchange="handleNidImageUpload(event)">
+                            </label>
+                            <button type="submit" class="w-full py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold rounded-xl">এনআইডি সাবমিট ও ভেরিফাই করুন</button>
+                        </form>
+                    `;
+                } else {
+                    nidCard.classList.add('hidden');
+                }
+            }
 
             const quickGrid = document.getElementById('demoQuickSwitcherGrid');
             const items = [
@@ -2996,25 +3037,17 @@
             card.id = 'adminUsersDirectoryPanel';
             card.className = 'p-3.5 rounded-2xl bg-slate-800/90 border border-slate-700 space-y-2.5 text-xs mt-3';
             card.innerHTML = `
-                <div class="flex items-center justify-between">
-                    <span class="font-extrabold text-amber-300 text-sm">👥 ইউজার তালিকা (${toBn(users.length)} জন)</span>
-                </div>
+                <div class="flex items-center justify-between"><span class="font-extrabold text-amber-300 text-sm">👥 ইউজার তালিকা (${toBn(users.length)} জন)</span></div>
                 <div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">
-                    ${users.length ? users.map(u => {
-                        const roleName = ROLE_META[u.role]?.short || u.role;
-                        const balFmt = formatMoney(u.wallet?.balance || 0);
-                        return `
-                            <div class="p-2.5 rounded-xl bg-slate-950/75 border border-slate-700 flex items-center justify-between gap-2">
-                                <div class="min-w-0">
-                                    <div class="font-bold text-white truncate">${u.name}</div>
-                                    <div class="text-[11px] text-slate-400">${roleName} • ${u.phone || '—'} • পাস: ${u.password || '—'} • ওয়ালেট: ${balFmt}</div>
-                                </div>
-                                <button type="button" onclick="adminDeleteUserAccount('${u.id}')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-[10px] shrink-0">
-                                    🗑️ ডিলিট
-                                </button>
+                    ${users.length ? users.map(u => `
+                        <div class="p-2.5 rounded-xl bg-slate-950/75 border border-slate-700 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="font-bold text-white truncate">${u.name}</div>
+                                <div class="text-[11px] text-slate-400">${ROLE_META[u.role]?.short || u.role} • ${u.phone || '—'} • পাস: ${u.password || '—'} • ওয়ালেট: ${formatMoney(u.wallet?.balance || 0)}</div>
                             </div>
-                        `;
-                    }).join('') : `<p class="text-slate-400">কোনো ইউজার নেই।</p>`}
+                            <button type="button" onclick="adminDeleteUserAccount('${u.id}')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-[10px] shrink-0">🗑️ ডিলিট</button>
+                        </div>
+                    `).join('') : `<p class="text-slate-400">কোনো ইউজার নেই।</p>`}
                 </div>
             `;
             host.appendChild(card);
@@ -3027,8 +3060,9 @@
             const pendingPkgs = state.packageRequests.filter(p => p.status === 'pending');
             const pendingWithdraws = state.withdrawalRequests.filter(w => w.status === 'pending');
             const pendingPwds = state.passwordResetRequests.filter(p => p.status === 'pending');
+            const pendingDeposits = state.riderDeposits.filter(d => d.status === 'pending');
 
-            const pendingTotal = pendingAds.length + pendingRegs.length + pendingPkgs.length + pendingWithdraws.length + pendingPwds.length;
+            const pendingTotal = pendingAds.length + pendingRegs.length + pendingPkgs.length + pendingWithdraws.length + pendingPwds.length + pendingDeposits.length;
             const topBadge = document.getElementById('adminPendingBadge');
             if (topBadge) {
                 if (pendingTotal > 0) { topBadge.textContent = toBn(pendingTotal); topBadge.classList.remove('hidden'); }
@@ -3037,7 +3071,14 @@
 
             const html = `
                 <div class="p-3.5 rounded-2xl bg-slate-800/90 border border-slate-700 space-y-2.5 text-xs">
-                    <div class="font-extrabold text-amber-300 text-sm">⏳ পেন্ডিং অনুমোদনসমূহ (${toBn(pendingTotal)} টি)</div>
+                    <div class="font-extrabold text-amber-300 text-sm">⏳ পেন্ডিং অনুমোদন ও রাইডার টাকা জমা (${toBn(pendingTotal)} টি)</div>
+
+                    ${pendingDeposits.map(d => `
+                        <div class="p-2.5 rounded-xl bg-slate-950/80 border border-emerald-500/40 flex flex-wrap items-center justify-between gap-2">
+                            <div><div class="font-bold text-white">💰 রাইডার জমা: ${d.riderName} (${formatMoney(d.amount)})</div><div class="text-slate-300">বিক্রেতা: ${d.sellerName || '—'} • ${d.time || ''}</div></div>
+                            <button type="button" onclick="openDepositOkCalcModal('${d.id}')" class="px-3 py-1 rounded-lg bg-emerald-600 text-white font-extrabold">ওকে / পার্সেন্টেজ হিসাব</button>
+                        </div>
+                    `).join('')}
 
                     ${pendingAds.map(ad => `
                         <div class="p-2.5 rounded-xl bg-slate-950/80 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2">
@@ -3080,6 +3121,28 @@
                     ${pendingTotal === 0 ? `<p class="text-slate-400">কোনো পেন্ডিং অনুরোধ নেই।</p>` : ''}
                 </div>
 
+                <div class="p-3.5 rounded-2xl bg-slate-800/90 border border-slate-700 space-y-2.5 text-xs">
+                    <div class="font-extrabold text-amber-300 text-sm">⚙️ ফি, পার্সেন্টেজ ও পেমেন্ট সেটিংস</div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <div><label class="text-[10px] text-slate-400">ডেলিভারি চার্জ (৳)</label><input type="number" id="setDeliveryCharge" value="${state.settings.deliveryCharge}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
+                        <div><label class="text-[10px] text-slate-400">রাইডার কাট (%)</label><input type="number" id="setRiderCutPct" value="${state.settings.riderDeliveryCutPct}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
+                        <div><label class="text-[10px] text-slate-400">বিক্রেতা কাট (%)</label><input type="number" id="setSellerCutPct" value="${state.settings.sellerProductCutPct}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
+                        <div><label class="text-[10px] text-slate-400">অ্যাড দৈনিক রেট (৳)</label><input type="number" id="setAdDailyRate" value="${state.settings.adDailyRate}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div><label class="text-[10px] text-slate-400">ক্রেতা ফি (৳)</label><input type="number" id="setBuyerFee" value="${state.settings.buyerFee}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
+                        <div><label class="text-[10px] text-slate-400">বিক্রেতা ফি (৳)</label><input type="number" id="setSellerFee" value="${state.settings.sellerFee}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
+                        <div><label class="text-[10px] text-slate-400">রাইডার ফি (৳)</label><input type="number" id="setRiderFee" value="${state.settings.riderFee}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input type="text" id="setBkash" value="${state.settings.bkash}" placeholder="বিকাশ নম্বর" class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white">
+                        <input type="text" id="setNagad" value="${state.settings.nagad}" placeholder="নগদ নম্বর" class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white">
+                        <input type="text" id="setRocket" value="${state.settings.rocket}" placeholder="রকেট নম্বর" class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white">
+                        <input type="text" id="setBank" value="${state.settings.bank}" placeholder="ব্যাংক তথ্য" class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white">
+                    </div>
+                    <button type="button" onclick="saveAdminSettingsFromPanel()" class="w-full py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold">সেটিংস সেভ করুন</button>
+                </div>
+
                 <div class="p-3.5 rounded-2xl bg-slate-800/90 border border-slate-700 space-y-2 text-xs">
                     <div class="font-extrabold text-amber-300 text-sm">📜 অ্যাডমিন হিস্টরি (${toBn(state.history.length)} টি)</div>
                     <div class="max-h-56 overflow-y-auto space-y-1.5">
@@ -3088,17 +3151,12 @@
                 </div>
             `;
             const modalOpen = !document.getElementById('adminPanelModal')?.classList.contains('hidden');
-            if (modalOpen) {
-                document.getElementById('adminModalBodyContainer').innerHTML = html;
-            } else {
-                document.getElementById('adminPanelBodyContainer').innerHTML = html;
-            }
+            if (modalOpen) document.getElementById('adminModalBodyContainer').innerHTML = html;
+            else document.getElementById('adminPanelBodyContainer').innerHTML = html;
             renderUsersListForAdmin();
         }
 
-        // =========================================================
-        // 7. FIREBASE REALTIME SYNC
-        // =========================================================
+        // Firebase Realtime Sync
         (function initRealtimeCloudSync() {
             const firebaseConfig = {
                 apiKey: "AIzaSyCbaHWzP342aM454Qw2U3lAv7aw3K0FMPg",
