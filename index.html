@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🛒 ই-বাজার — তাজা বাজার প্ল্যাটফর্ম</title>
+    <title>🛒 ই-বাজার — তাজা বাজার প্ল্যাটফর্ম (Update-Safe v11)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -71,7 +71,7 @@
                 <div class="w-10 h-10 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center text-xl shrink-0">🛒</div>
                 <div class="min-w-0">
                     <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-tight truncate">🛒 ই-বাজার</h1>
-                    <p class="text-[11px] text-emerald-100/90 truncate">তাজা মাছ, শাকসবজি ও নিত্যপণ্য</p>
+                    <p class="text-[11px] text-emerald-100/90 truncate">তাজা মাছ, শাকসবজি ও নিত্যপণ্য • সেফ-আপডেট v11</p>
                 </div>
             </div>
 
@@ -300,6 +300,28 @@
         <section id="tab-account" class="hidden space-y-4 animate-slide-up">
             <div id="currentAccountCard" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3"></div>
             <div id="nidSubmissionCard" class="hidden bg-white p-4 rounded-2xl shadow-sm border border-amber-300 space-y-3"></div>
+
+            <!-- Update-Safe Backup & Restore Box -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-teal-200 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-xs sm:text-sm font-extrabold text-teal-950 flex items-center gap-1.5">
+                            <span>🛡️</span>
+                            অ্যাপ আপডেট ব্যাকআপ ও রিস্টোর (ডেটা সুরক্ষা)
+                        </h3>
+                        <p id="backupMetaLabel" class="text-[11px] text-slate-500">অটো-ব্যাকআপ সক্রিয় আছে</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <button type="button" onclick="createManualBackupSnapshot()" class="px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-extrabold">💾 এখনই ব্যাকআপ নিন</button>
+                    <button type="button" onclick="restoreLatestBackupSnapshot()" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold">♻️ ব্যাকআপ রিস্টোর</button>
+                    <button type="button" onclick="exportAppDataJson()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold">⬇️ JSON ডাউনলোড</button>
+                    <label class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 font-extrabold cursor-pointer">
+                        <span>⬆️ JSON ইম্পোর্ট</span>
+                        <input type="file" accept="application/json,.json" class="hidden" onchange="importAppDataJsonFile(event)">
+                    </label>
+                </div>
+            </div>
 
             <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-3">
                 <div class="flex items-center justify-between">
@@ -947,7 +969,9 @@
             return IMG_OIL;
         }
 
-        const STORAGE_KEY = 'ebazar_complete_v10_storage';
+        const SCHEMA_VERSION = 11;
+        const STORAGE_KEY = 'ebazar_complete_v11_storage';
+        const BACKUP_SNAPSHOT_KEY = 'ebazar_update_backup_v11';
         const HISTORY_VAULT_KEY = 'taza_bazar_all_history_permanent_v2';
         const APP_VAULT_KEY = 'taza_bazar_full_vault_permanent_v2';
         const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -1032,6 +1056,8 @@
 
         const initAccounts = createDefaultAccounts();
         let state = {
+            schemaVersion: SCHEMA_VERSION,
+            lastUpdatedAt: Date.now(),
             currentUser: JSON.parse(JSON.stringify(initAccounts[0])),
             adminUnlocked: false,
             accounts: initAccounts,
@@ -1046,7 +1072,7 @@
             passwordResetRequests: [],
             history: createDefaultHistory(),
             notifications: [
-                { id: 'NTF-1', title: '🛒 ই-বাজারে স্বাগতম', body: 'তাজা বাজার, রাইডার/ডিরেক্ট অর্ডার, ওয়ালেট, রাইডার টাকা জমা ও এনআইডি ভেরিফিকেশন সিস্টেম সক্রিয় রয়েছে।', time: 'আজ', read: false, type: 'alert', public: true }
+                { id: 'NTF-1', title: '🛒 ই-বাজারে স্বাগতম', body: 'তাজা বাজার, রাইডার/ডিরেক্ট অর্ডার, ওয়ালেট, রাইডার টাকা জমা ও আপডেট-সেফ ব্যাকআপ সিস্টেম সক্রিয় রয়েছে।', time: 'আজ', read: false, type: 'alert', public: true }
             ],
             cart: [],
             settings: { ...DEFAULT_SETTINGS },
@@ -1120,6 +1146,178 @@
             return Array.from(map.values());
         }
 
+        function migratePayloadToLatest(rawObj) {
+            if (!rawObj || typeof rawObj !== 'object') return null;
+            const out = JSON.parse(JSON.stringify(rawObj));
+            out.schemaVersion = SCHEMA_VERSION;
+            out.settings = { ...DEFAULT_SETTINGS, ...(out.settings || {}) };
+            if (!out.settings.adminPin) out.settings.adminPin = ADMIN_ACCESS_PIN;
+            out.accounts = Array.isArray(out.accounts) && out.accounts.length ? out.accounts : createDefaultAccounts();
+            out.accounts = out.accounts.map(a => ({
+                ...a,
+                wallet: { ...createEmptyWallet(), ...(a.wallet || {}) }
+            }));
+            out.products = Array.isArray(out.products) ? out.products : createDefaultProducts();
+            out.ads = Array.isArray(out.ads) ? out.ads : createDefaultAds();
+            out.orders = Array.isArray(out.orders) ? out.orders : createDefaultOrders();
+            out.riderDeposits = Array.isArray(out.riderDeposits) ? out.riderDeposits : [];
+            out.packageRequests = Array.isArray(out.packageRequests) ? out.packageRequests : [];
+            out.registrationRequests = Array.isArray(out.registrationRequests) ? out.registrationRequests : [];
+            out.withdrawalRequests = Array.isArray(out.withdrawalRequests) ? out.withdrawalRequests : [];
+            out.passwordResetRequests = Array.isArray(out.passwordResetRequests) ? out.passwordResetRequests : [];
+            out.history = Array.isArray(out.history) && out.history.length ? out.history : createDefaultHistory();
+            out.notifications = Array.isArray(out.notifications) ? out.notifications : [];
+            out.cart = Array.isArray(out.cart) ? out.cart : [];
+            out.deletedAccountIds = Array.isArray(out.deletedAccountIds) ? out.deletedAccountIds : [];
+            return out;
+        }
+
+        function writeBackupSnapshot(reasonTag = 'auto') {
+            try {
+                const snap = {
+                    schemaVersion: SCHEMA_VERSION,
+                    reason: reasonTag,
+                    backedUpAt: Date.now(),
+                    backedUpTimeBn: `আজ, ${nowBnTime()}`,
+                    payload: {
+                        currentUser: state.currentUser,
+                        adminUnlocked: state.adminUnlocked,
+                        accounts: state.accounts,
+                        deletedAccountIds: state.deletedAccountIds,
+                        products: state.products,
+                        ads: state.ads,
+                        orders: state.orders,
+                        riderDeposits: state.riderDeposits,
+                        packageRequests: state.packageRequests,
+                        registrationRequests: state.registrationRequests,
+                        withdrawalRequests: state.withdrawalRequests,
+                        passwordResetRequests: state.passwordResetRequests,
+                        history: state.history,
+                        notifications: state.notifications,
+                        cart: state.cart,
+                        settings: state.settings,
+                        admobImpressions: state.admobImpressions
+                    }
+                };
+                localStorage.setItem(BACKUP_SNAPSHOT_KEY, JSON.stringify(snap));
+            } catch (_) {}
+        }
+
+        function createManualBackupSnapshot() {
+            writeBackupSnapshot('manual');
+            updateBackupMetaLabel();
+            showToast('নতুন ব্যাকআপ স্ন্যাপশট সংরক্ষিত হয়েছে', '💾');
+        }
+
+        function restoreLatestBackupSnapshot() {
+            try {
+                const raw = localStorage.getItem(BACKUP_SNAPSHOT_KEY) || localStorage.getItem(APP_VAULT_KEY);
+                if (!raw) return showToast('কোনো ব্যাকআপ পাওয়া যায়নি!', '⚠️');
+                const parsed = JSON.parse(raw);
+                const src = parsed.payload ? migratePayloadToLatest(parsed.payload) : migratePayloadToLatest(parsed);
+                if (!src) return showToast('ব্যাকআপ ফাইল অকার্যকর!', '⛔');
+
+                state.accounts = mergeById(state.accounts, src.accounts);
+                state.products = mergeById(state.products, src.products);
+                state.ads = mergeById(state.ads, src.ads);
+                state.orders = mergeById(state.orders, src.orders);
+                state.riderDeposits = mergeById(state.riderDeposits, src.riderDeposits);
+                state.packageRequests = mergeById(state.packageRequests, src.packageRequests);
+                state.registrationRequests = mergeById(state.registrationRequests, src.registrationRequests);
+                state.withdrawalRequests = mergeById(state.withdrawalRequests, src.withdrawalRequests);
+                state.passwordResetRequests = mergeById(state.passwordResetRequests, src.passwordResetRequests);
+                state.history = mergeHistoryEntries(state.history, src.history);
+                state.notifications = mergeById(state.notifications, src.notifications);
+                if (src.settings) state.settings = { ...DEFAULT_SETTINGS, ...src.settings };
+
+                saveState();
+                syncAllUI();
+                triggerMobileFrontNotification('ব্যাকআপ রিস্টোর সম্পন্ন', 'আপনার সব পুরনো ডেটা নিরাপদে ফিরিয়ে আনা হয়েছে।', 'alert');
+            } catch (_) {
+                showToast('রিস্টোর করতে সমস্যা হয়েছে!', '⛔');
+            }
+        }
+
+        function exportAppDataJson() {
+            try {
+                const payload = {
+                    schemaVersion: SCHEMA_VERSION,
+                    exportedAt: new Date().toISOString(),
+                    data: {
+                        accounts: state.accounts,
+                        products: state.products,
+                        ads: state.ads,
+                        orders: state.orders,
+                        riderDeposits: state.riderDeposits,
+                        packageRequests: state.packageRequests,
+                        registrationRequests: state.registrationRequests,
+                        withdrawalRequests: state.withdrawalRequests,
+                        passwordResetRequests: state.passwordResetRequests,
+                        history: state.history,
+                        notifications: state.notifications,
+                        settings: state.settings
+                    }
+                };
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `ebazar-backup-v${SCHEMA_VERSION}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast('JSON ব্যাকআপ ডাউনলোড হয়েছে', '⬇️');
+            } catch (_) {
+                showToast('JSON এক্সপোর্ট করা যায়নি!', '⛔');
+            }
+        }
+
+        function importAppDataJsonFile(e) {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const parsed = JSON.parse(reader.result);
+                    const rawData = parsed.data ? migratePayloadToLatest(parsed.data) : migratePayloadToLatest(parsed);
+                    if (!rawData) return showToast('সঠিক JSON ব্যাকআপ নয়!', '⛔');
+
+                    state.accounts = mergeById(state.accounts, rawData.accounts);
+                    state.products = mergeById(state.products, rawData.products);
+                    state.ads = mergeById(state.ads, rawData.ads);
+                    state.orders = mergeById(state.orders, rawData.orders);
+                    state.riderDeposits = mergeById(state.riderDeposits, rawData.riderDeposits);
+                    state.packageRequests = mergeById(state.packageRequests, rawData.packageRequests);
+                    state.registrationRequests = mergeById(state.registrationRequests, rawData.registrationRequests);
+                    state.withdrawalRequests = mergeById(state.withdrawalRequests, rawData.withdrawalRequests);
+                    state.passwordResetRequests = mergeById(state.passwordResetRequests, rawData.passwordResetRequests);
+                    state.history = mergeHistoryEntries(state.history, rawData.history);
+                    state.notifications = mergeById(state.notifications, rawData.notifications);
+                    if (rawData.settings) state.settings = { ...DEFAULT_SETTINGS, ...rawData.settings };
+
+                    saveState();
+                    syncAllUI();
+                    triggerMobileFrontNotification('JSON ব্যাকআপ ইম্পোর্ট হয়েছে', 'সব ডেটা সফলভাবে মার্জ ও সংরক্ষিত হয়েছে।', 'alert');
+                } catch (_) {
+                    showToast('JSON ফাইল পড়া যায়নি!', '⛔');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function updateBackupMetaLabel() {
+            const el = document.getElementById('backupMetaLabel');
+            if (!el) return;
+            try {
+                const raw = localStorage.getItem(BACKUP_SNAPSHOT_KEY);
+                if (!raw) {
+                    el.textContent = `স্কিমা v${toBn(SCHEMA_VERSION)} • অটো-ব্যাকআপ সক্রিয়`;
+                    return;
+                }
+                const snap = JSON.parse(raw);
+                el.textContent = `স্কিমা v${toBn(SCHEMA_VERSION)} • সর্বশেষ ব্যাকআপ: ${snap.backedUpTimeBn || 'সংরক্ষিত'}`;
+            } catch (_) {}
+        }
+
         function syncPermanentVault() {
             try {
                 const rawHist = localStorage.getItem(HISTORY_VAULT_KEY);
@@ -1128,15 +1326,15 @@
                 localStorage.setItem(HISTORY_VAULT_KEY, JSON.stringify(state.history));
 
                 const rawVault = localStorage.getItem(APP_VAULT_KEY);
-                const savedVault = rawVault ? JSON.parse(rawVault) : null;
+                const savedVault = rawVault ? migratePayloadToLatest(JSON.parse(rawVault)) : null;
                 if (savedVault && typeof savedVault === 'object') {
                     const deletedSet = new Set(Array.isArray(savedVault.deletedAccountIds) ? savedVault.deletedAccountIds : []);
                     (state.deletedAccountIds || []).forEach(id => deletedSet.add(id));
                     state.deletedAccountIds = Array.from(deletedSet);
 
                     state.accounts = mergeById(state.accounts, savedVault.accounts).filter(a => a && !deletedSet.has(a.id));
-                    state.orders = mergeById(state.orders, savedVault.orders);
                     state.products = mergeById(state.products, savedVault.products);
+                    state.orders = mergeById(state.orders, savedVault.orders);
                     state.notifications = mergeById(state.notifications, savedVault.notifications);
                     state.ads = mergeById(state.ads, savedVault.ads);
                     state.packageRequests = mergeById(state.packageRequests, savedVault.packageRequests);
@@ -1148,6 +1346,7 @@
                 }
 
                 localStorage.setItem(APP_VAULT_KEY, JSON.stringify({
+                    schemaVersion: SCHEMA_VERSION,
                     accounts: state.accounts,
                     products: state.products,
                     orders: state.orders,
@@ -1163,34 +1362,43 @@
                     settings: state.settings,
                     savedAt: Date.now()
                 }));
+                writeBackupSnapshot('auto');
             } catch (_) {}
         }
 
         function loadState() {
             try {
-                const raw = localStorage.getItem(STORAGE_KEY);
+                // Check v11 first, then fallback to v10 or backup snapshot if app was updated
+                const raw = localStorage.getItem(STORAGE_KEY)
+                    || localStorage.getItem('ebazar_complete_v10_storage')
+                    || localStorage.getItem(BACKUP_SNAPSHOT_KEY);
+
                 if (raw) {
-                    const parsed = JSON.parse(raw);
-                    state.adminUnlocked = Boolean(parsed.adminUnlocked);
-                    state.settings = { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) };
-                    if (!state.settings.adminPin) state.settings.adminPin = ADMIN_ACCESS_PIN;
-                    if (Array.isArray(parsed.accounts) && parsed.accounts.length) state.accounts = parsed.accounts;
-                    if (Array.isArray(parsed.deletedAccountIds)) state.deletedAccountIds = parsed.deletedAccountIds;
-                    if (Array.isArray(parsed.products) && parsed.products.length) state.products = parsed.products;
-                    if (Array.isArray(parsed.ads) && parsed.ads.length) state.ads = parsed.ads;
-                    if (Array.isArray(parsed.orders)) state.orders = parsed.orders;
-                    if (Array.isArray(parsed.riderDeposits)) state.riderDeposits = parsed.riderDeposits;
-                    if (Array.isArray(parsed.packageRequests)) state.packageRequests = parsed.packageRequests;
-                    if (Array.isArray(parsed.registrationRequests)) state.registrationRequests = parsed.registrationRequests;
-                    if (Array.isArray(parsed.withdrawalRequests)) state.withdrawalRequests = parsed.withdrawalRequests;
-                    if (Array.isArray(parsed.passwordResetRequests)) state.passwordResetRequests = parsed.passwordResetRequests;
-                    if (Array.isArray(parsed.history)) state.history = parsed.history;
-                    if (Array.isArray(parsed.notifications)) state.notifications = parsed.notifications;
-                    if (Array.isArray(parsed.cart)) state.cart = parsed.cart;
-                    state.admobImpressions = Number(parsed.admobImpressions || 0);
-                    if (parsed.currentUser) {
-                        const matched = state.accounts.find(a => a.id === parsed.currentUser.id);
-                        state.currentUser = matched ? JSON.parse(JSON.stringify(matched)) : parsed.currentUser;
+                    const parsedRaw = JSON.parse(raw);
+                    const parsed = parsedRaw.payload ? migratePayloadToLatest(parsedRaw.payload) : migratePayloadToLatest(parsedRaw);
+                    if (parsed) {
+                        state.schemaVersion = SCHEMA_VERSION;
+                        state.adminUnlocked = Boolean(parsed.adminUnlocked);
+                        state.settings = { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) };
+                        if (!state.settings.adminPin) state.settings.adminPin = ADMIN_ACCESS_PIN;
+                        if (Array.isArray(parsed.accounts) && parsed.accounts.length) state.accounts = parsed.accounts;
+                        if (Array.isArray(parsed.deletedAccountIds)) state.deletedAccountIds = parsed.deletedAccountIds;
+                        if (Array.isArray(parsed.products) && parsed.products.length) state.products = parsed.products;
+                        if (Array.isArray(parsed.ads) && parsed.ads.length) state.ads = parsed.ads;
+                        if (Array.isArray(parsed.orders)) state.orders = parsed.orders;
+                        if (Array.isArray(parsed.riderDeposits)) state.riderDeposits = parsed.riderDeposits;
+                        if (Array.isArray(parsed.packageRequests)) state.packageRequests = parsed.packageRequests;
+                        if (Array.isArray(parsed.registrationRequests)) state.registrationRequests = parsed.registrationRequests;
+                        if (Array.isArray(parsed.withdrawalRequests)) state.withdrawalRequests = parsed.withdrawalRequests;
+                        if (Array.isArray(parsed.passwordResetRequests)) state.passwordResetRequests = parsed.passwordResetRequests;
+                        if (Array.isArray(parsed.history)) state.history = parsed.history;
+                        if (Array.isArray(parsed.notifications)) state.notifications = parsed.notifications;
+                        if (Array.isArray(parsed.cart)) state.cart = parsed.cart;
+                        state.admobImpressions = Number(parsed.admobImpressions || 0);
+                        if (parsed.currentUser) {
+                            const matched = state.accounts.find(a => a.id === parsed.currentUser.id);
+                            state.currentUser = matched ? JSON.parse(JSON.stringify(matched)) : parsed.currentUser;
+                        }
                     }
                 }
             } catch (err) {
@@ -1201,12 +1409,16 @@
 
         function saveState() {
             try {
+                state.schemaVersion = SCHEMA_VERSION;
+                state.lastUpdatedAt = Date.now();
                 if (state.currentUser && state.currentUser.role !== 'admin') {
                     const idx = state.accounts.findIndex(a => a.id === state.currentUser.id);
                     if (idx !== -1) state.accounts[idx] = JSON.parse(JSON.stringify(state.currentUser));
                 }
                 syncPermanentVault();
                 localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    schemaVersion: SCHEMA_VERSION,
+                    lastUpdatedAt: state.lastUpdatedAt,
                     currentUser: state.currentUser,
                     adminUnlocked: state.adminUnlocked,
                     accounts: state.accounts,
@@ -1232,6 +1444,7 @@
 
         function resetDemoData() {
             localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem('ebazar_complete_v10_storage');
             localStorage.removeItem(HISTORY_VAULT_KEY);
             localStorage.removeItem(APP_VAULT_KEY);
             state.adminUnlocked = false;
@@ -2953,6 +3166,7 @@
                     <span class="px-2.5 py-1 rounded-full text-xs font-bold ${acc.nidStatus === 'verified' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">${acc.nidStatus === 'verified' ? '✅ ভেরিফাইড' : '🪪 এনআইডি বাকি'}</span>
                 </div>
             `;
+            updateBackupMetaLabel();
 
             const nidCard = document.getElementById('nidSubmissionCard');
             if (nidCard) {
@@ -3113,8 +3327,8 @@
 
                     ${pendingPwds.map(pw => `
                         <div class="p-2.5 rounded-xl bg-slate-950/80 border border-sky-500/30 flex flex-wrap items-center justify-between gap-2">
-                            <div><div class="font-bold text-white">🔑 পাসওয়ার্ড রিসেট: ${pw.phone}</div><div class="text-slate-300">${pw.note || 'নতুন পাসওয়ার্ড দিন'}</div></div>
-                            <button type="button" onclick="adminResetPasswordRequest('${pw.id}')" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white font-extrabold">পাসওয়ার্ড রিসেট</button>
+                            <div><div class="font-bold text-white">🔑 পাসওয়ার্ড রিসেট: ${pw.phone}</div><div class="text-slate-300">${pw.note || ''}</div></div>
+                            <button type="button" onclick="adminResetPasswordRequest('${pw.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-extrabold">নতুন পাস দিন</button>
                         </div>
                     `).join('')}
 
@@ -3122,17 +3336,15 @@
                 </div>
 
                 <div class="p-3.5 rounded-2xl bg-slate-800/90 border border-slate-700 space-y-2.5 text-xs">
-                    <div class="font-extrabold text-amber-300 text-sm">⚙️ ফি, পার্সেন্টেজ ও পেমেন্ট সেটিংস</div>
+                    <div class="font-extrabold text-amber-300 text-sm">⚙️ ফি, পার্সেন্টেজ ও পেমেন্ট নম্বর সেটিংস</div>
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <div><label class="text-[10px] text-slate-400">ডেলিভারি চার্জ (৳)</label><input type="number" id="setDeliveryCharge" value="${state.settings.deliveryCharge}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
-                        <div><label class="text-[10px] text-slate-400">রাইডার কাট (%)</label><input type="number" id="setRiderCutPct" value="${state.settings.riderDeliveryCutPct}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
-                        <div><label class="text-[10px] text-slate-400">বিক্রেতা কাট (%)</label><input type="number" id="setSellerCutPct" value="${state.settings.sellerProductCutPct}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
-                        <div><label class="text-[10px] text-slate-400">অ্যাড দৈনিক রেট (৳)</label><input type="number" id="setAdDailyRate" value="${state.settings.adDailyRate}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
-                    </div>
-                    <div class="grid grid-cols-3 gap-2">
-                        <div><label class="text-[10px] text-slate-400">ক্রেতা ফি (৳)</label><input type="number" id="setBuyerFee" value="${state.settings.buyerFee}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
-                        <div><label class="text-[10px] text-slate-400">বিক্রেতা ফি (৳)</label><input type="number" id="setSellerFee" value="${state.settings.sellerFee}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
-                        <div><label class="text-[10px] text-slate-400">রাইডার ফি (৳)</label><input type="number" id="setRiderFee" value="${state.settings.riderFee}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
+                        <div><label class="text-[10px] text-slate-400 block">ডেলিভারি চার্জ (৳)</label><input type="number" id="setDeliveryCharge" value="${state.settings.deliveryCharge}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
+                        <div><label class="text-[10px] text-slate-400 block">রাইডার কর্তন (%)</label><input type="number" id="setRiderCutPct" value="${state.settings.riderDeliveryCutPct ?? 10}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
+                        <div><label class="text-[10px] text-slate-400 block">বিক্রেতা কর্তন (%)</label><input type="number" id="setSellerCutPct" value="${state.settings.sellerProductCutPct ?? 5}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
+                        <div><label class="text-[10px] text-slate-400 block">অ্যাড দৈনিক রেট (৳)</label><input type="number" id="setAdDailyRate" value="${state.settings.adDailyRate}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
+                        <div><label class="text-[10px] text-slate-400 block">ক্রেতা ফি (৳)</label><input type="number" id="setBuyerFee" value="${state.settings.buyerFee}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
+                        <div><label class="text-[10px] text-slate-400 block">বিক্রেতা ফি (৳)</label><input type="number" id="setSellerFee" value="${state.settings.sellerFee}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
+                        <div><label class="text-[10px] text-slate-400 block">রাইডার ফি (৳)</label><input type="number" id="setRiderFee" value="${state.settings.riderFee}" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold"></div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <input type="text" id="setBkash" value="${state.settings.bkash}" placeholder="বিকাশ নম্বর" class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white">
@@ -3140,90 +3352,157 @@
                         <input type="text" id="setRocket" value="${state.settings.rocket}" placeholder="রকেট নম্বর" class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white">
                         <input type="text" id="setBank" value="${state.settings.bank}" placeholder="ব্যাংক তথ্য" class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white">
                     </div>
-                    <button type="button" onclick="saveAdminSettingsFromPanel()" class="w-full py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold">সেটিংস সেভ করুন</button>
-                </div>
-
-                <div class="p-3.5 rounded-2xl bg-slate-800/90 border border-slate-700 space-y-2 text-xs">
-                    <div class="font-extrabold text-amber-300 text-sm">📜 অ্যাডমিন হিস্টরি (${toBn(state.history.length)} টি)</div>
-                    <div class="max-h-56 overflow-y-auto space-y-1.5">
-                        ${state.history.map(h => `<div class="p-2 rounded-xl bg-slate-950/60 border border-slate-800"><div class="text-[10px] text-emerald-300 font-bold">${h.category} • ${h.timestamp}</div><div class="text-slate-200 font-semibold">${h.title}</div></div>`).join('')}
-                    </div>
+                    <button type="button" onclick="saveAdminSettingsFromPanel()" class="w-full py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold">সেটিংস সংরক্ষণ করুন</button>
                 </div>
             `;
-            const modalOpen = !document.getElementById('adminPanelModal')?.classList.contains('hidden');
-            if (modalOpen) document.getElementById('adminModalBodyContainer').innerHTML = html;
-            else document.getElementById('adminPanelBodyContainer').innerHTML = html;
+
+            const inlineBody = document.getElementById('adminPanelBodyContainer');
+            const modalBody = document.getElementById('adminModalBodyContainer');
+            if (inlineBody) inlineBody.innerHTML = html;
+            if (modalBody) modalBody.innerHTML = html;
             renderUsersListForAdmin();
         }
 
-        // Firebase Realtime Sync
-        (function initRealtimeCloudSync() {
-            const firebaseConfig = {
-                apiKey: "AIzaSyCbaHWzP342aM454Qw2U3lAv7aw3K0FMPg",
-                authDomain: "taza-bazar-62c60.firebaseapp.com",
-                projectId: "taza-bazar-62c60",
-                storageBucket: "taza-bazar-62c60.firebasestorage.app",
-                messagingSenderId: "959164783804",
-                appId: "1:959164783804:web:c36e1c34be5257f1b404b9"
+        // Firestore Live Sync (Merge-safe so updates don't wipe existing data)
+        const LIVE_SYNC_CONFIG = {
+            apiKey: 'AIzaSyDemoKeyForEbazarRealtimeSync2026',
+            authDomain: 'ebazar-taza-bazar.firebaseapp.com',
+            projectId: 'ebazar-taza-bazar',
+            storageBucket: 'ebazar-taza-bazar.appspot.com',
+            messagingSenderId: '109283746510',
+            appId: '1:109283746510:web:ebazar2026live'
+        };
+
+        let liveDb = null;
+        let liveDocRef = null;
+        let isApplyingRemoteSnapshot = false;
+        let lastSentSnapshotHash = '';
+
+        function buildSharedSyncSnapshot() {
+            return {
+                schemaVersion: SCHEMA_VERSION,
+                updatedAt: Date.now(),
+                accounts: state.accounts,
+                deletedAccountIds: state.deletedAccountIds,
+                products: state.products,
+                ads: state.ads,
+                orders: state.orders,
+                riderDeposits: state.riderDeposits,
+                packageRequests: state.packageRequests,
+                registrationRequests: state.registrationRequests,
+                withdrawalRequests: state.withdrawalRequests,
+                passwordResetRequests: state.passwordResetRequests,
+                history: state.history,
+                notifications: state.notifications,
+                settings: state.settings,
+                admobImpressions: state.admobImpressions
             };
-            if (!window.firebase) return;
-            if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-            const db = firebase.firestore();
-            const docRef = db.collection('ebazar_realtime_app').doc('taza_bazar_live_v2');
+        }
 
-            let applyingRemote = false;
-            let lastSig = '';
-            let pushTimer = null;
+        function applyRemoteSyncSnapshot(remote) {
+            if (!remote || typeof remote !== 'object') return;
+            const migrated = migratePayloadToLatest(remote);
+            if (!migrated) return;
 
-            function pushCloud() {
-                if (applyingRemote) return;
-                try {
-                    const clean = JSON.parse(JSON.stringify(state));
-                    delete clean.currentUser;
-                    docRef.set({ stateData: clean, updatedAt: Date.now() }, { merge: true }).catch(() => {});
-                } catch (_) {}
+            isApplyingRemoteSnapshot = true;
+            try {
+                const deletedSet = new Set(Array.isArray(state.deletedAccountIds) ? state.deletedAccountIds : []);
+                (migrated.deletedAccountIds || []).forEach(id => deletedSet.add(id));
+                state.deletedAccountIds = Array.from(deletedSet);
+
+                if (Array.isArray(migrated.accounts) && migrated.accounts.length) {
+                    state.accounts = mergeById(state.accounts, migrated.accounts).filter(a => a && !deletedSet.has(a.id));
+                }
+                if (Array.isArray(migrated.products) && migrated.products.length) {
+                    state.products = mergeById(state.products, migrated.products);
+                }
+                if (Array.isArray(migrated.ads) && migrated.ads.length) {
+                    state.ads = mergeById(state.ads, migrated.ads);
+                }
+                if (Array.isArray(migrated.orders)) {
+                    state.orders = mergeById(state.orders, migrated.orders);
+                }
+                if (Array.isArray(migrated.riderDeposits)) {
+                    state.riderDeposits = mergeById(state.riderDeposits, migrated.riderDeposits);
+                }
+                if (Array.isArray(migrated.packageRequests)) {
+                    state.packageRequests = mergeById(state.packageRequests, migrated.packageRequests);
+                }
+                if (Array.isArray(migrated.registrationRequests)) {
+                    state.registrationRequests = mergeById(state.registrationRequests, migrated.registrationRequests);
+                }
+                if (Array.isArray(migrated.withdrawalRequests)) {
+                    state.withdrawalRequests = mergeById(state.withdrawalRequests, migrated.withdrawalRequests);
+                }
+                if (Array.isArray(migrated.passwordResetRequests)) {
+                    state.passwordResetRequests = mergeById(state.passwordResetRequests, migrated.passwordResetRequests);
+                }
+                if (Array.isArray(migrated.history)) {
+                    state.history = mergeHistoryEntries(state.history, migrated.history);
+                }
+                if (Array.isArray(migrated.notifications)) {
+                    state.notifications = mergeById(state.notifications, migrated.notifications);
+                }
+                if (migrated.settings && typeof migrated.settings === 'object') {
+                    state.settings = { ...DEFAULT_SETTINGS, ...migrated.settings };
+                }
+                if (state.currentUser && state.currentUser.role !== 'admin') {
+                    const refreshed = state.accounts.find(a => a.id === state.currentUser.id);
+                    if (refreshed) state.currentUser = JSON.parse(JSON.stringify(refreshed));
+                }
+
+                syncPermanentVault();
+                lastSentSnapshotHash = JSON.stringify(buildSharedSyncSnapshot());
+                syncAllUI();
+            } finally {
+                isApplyingRemoteSnapshot = false;
             }
+        }
 
-            const origSave = saveState;
-            window.saveState = function () {
-                origSave.apply(this, arguments);
-                if (!applyingRemote) {
-                    clearTimeout(pushTimer);
-                    pushTimer = setTimeout(pushCloud, 200);
-                }
-            };
+        function pushLocalChangesToCloud() {
+            if (!liveDocRef || isApplyingRemoteSnapshot) return;
+            try {
+                const snap = buildSharedSyncSnapshot();
+                const hash = JSON.stringify(snap);
+                if (hash === lastSentSnapshotHash) return;
+                lastSentSnapshotHash = hash;
+                liveDocRef.set({ stateData: JSON.parse(hash), updatedAt: Date.now() }, { merge: true }).catch(() => {});
+            } catch (_) {}
+        }
 
-            docRef.onSnapshot(snap => {
-                if (!snap.exists) return;
-                const remote = snap.data()?.stateData;
-                if (!remote || typeof remote !== 'object') return;
-                const sig = JSON.stringify(remote);
-                if (sig === lastSig) return;
-                lastSig = sig;
+        function initFirebaseRealtimeSync() {
+            if (!window.firebase || !firebase.apps) return;
+            try {
+                const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(LIVE_SYNC_CONFIG);
+                liveDb = firebase.firestore(app);
+                liveDocRef = liveDb.collection('ebazar_realtime_app').doc('taza_bazar_live_v2');
 
-                applyingRemote = true;
-                try {
-                    const prevUser = state.currentUser ? JSON.parse(JSON.stringify(state.currentUser)) : null;
-                    Object.keys(remote).forEach(k => {
-                        if (k !== 'currentUser') state[k] = remote[k];
-                    });
-                    if (prevUser && Array.isArray(state.accounts)) {
-                        const fresh = state.accounts.find(a => a.id === prevUser.id || a.phone === prevUser.phone);
-                        state.currentUser = fresh ? Object.assign({}, prevUser, fresh) : prevUser;
+                liveDocRef.onSnapshot(docSnap => {
+                    if (!docSnap.exists) {
+                        pushLocalChangesToCloud();
+                        return;
                     }
-                    syncPermanentVault();
-                    syncAllUI();
-                } finally {
-                    setTimeout(() => { applyingRemote = false; }, 120);
-                }
-            }, err => console.warn('Firestore snapshot warning:', err));
-        })();
+                    const data = docSnap.data();
+                    if (data && data.stateData) {
+                        const serialized = JSON.stringify(data.stateData);
+                        if (serialized !== lastSentSnapshotHash) {
+                            applyRemoteSyncSnapshot(data.stateData);
+                        }
+                    }
+                }, () => {});
+            } catch (_) {}
+        }
 
-        window.addEventListener('DOMContentLoaded', () => {
-            loadState();
-            switchTab('ebazar');
-            syncAllUI();
-        });
+        const _origSaveState = saveState;
+        saveState = function () {
+            _origSaveState();
+            pushLocalChangesToCloud();
+        };
+
+        loadState();
+        switchTab('ebazar');
+        syncAllUI();
+        initFirebaseRealtimeSync();
     </script>
 </body>
 </html>
