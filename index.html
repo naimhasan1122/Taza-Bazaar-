@@ -1,6 +1,36 @@
 <!DOCTYPE html>
 <html lang="bn">
 <head>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({
+  apiKey:"AIzaSyCbaHWzP342aM454Qw2U3lAv7aw3K0FMPg",
+  authDomain:"taza-bazar-62c60.firebaseapp.com",
+  projectId:"taza-bazar-62c60",
+  storageBucket:"taza-bazar-62c60.firebasestorage.app",
+  messagingSenderId:"959164783804",
+  appId:"1:959164783804:web:c36e1c34be5257f1b404b9"
+});
+try{Object.defineProperty(window,'firebase',{value:window.firebase,writable:false,configurable:false});}catch(e){}
+(function(){
+  var D=firebase.firestore.DocumentReference.prototype;
+  ['set','update','delete','get','onSnapshot'].forEach(function(m){
+    var o=D[m];
+    D[m]=function(){
+      if(/^tb_/.test(this.path)) return o.apply(this,arguments);
+      if(m==='onSnapshot') return function(){};
+      if(m==='get') return Promise.resolve({exists:false,data:function(){return {}}});
+      return Promise.resolve();
+    };
+  });
+  var gi=Storage.prototype.getItem;
+  Storage.prototype.getItem=function(k){
+    if(/^(taza_bazar_|ebazar_fast|ebazar_state_cache)/.test(k)) return null;
+    return gi.call(this,k);
+  };
+})();
+</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>🛒 ই-বাজার — তাজা বাজার প্ল্যাটফর্ম</title>
@@ -9965,7 +9995,195 @@ if (typeof _origRenderProductsGridForVisibility === 'function') {
 })();
 </script>
 
+<script>
+(function(){
+var K=['accounts','products','orders','ads','riderDeposits','packageRequests','registrationRequests','withdrawalRequests','passwordResetRequests','history'];
+var db=firebase.firestore(),meta=db.collection('tb_meta');
+var col=function(k){return db.collection('tb_'+k)};
+var synced={},tm={},ready=false,applying=false,pt=null,ut=null,sSet=null;
+K.forEach(function(k){synced[k]={};tm[k]={};});
 
+function badge(txt,ok){
+  var b=document.getElementById('tbSyncBadge');
+  if(!b){b=document.createElement('div');b.id='tbSyncBadge';
+    b.style.cssText='position:fixed;left:8px;bottom:78px;z-index:99999;padding:4px 10px;border-radius:999px;font:700 11px sans-serif;color:#fff;max-width:92vw';
+    document.body.appendChild(b);}
+  b.style.background=ok?'#047857':'#be123c';b.textContent=txt;
+}
+
+window.readFileAsDataUrl=function(file,cb){
+  if(!file)return;var r=new FileReader();
+  r.onload=function(){var img=new Image();
+    img.onload=function(){var sc=Math.min(1,900/Math.max(img.width,img.height)),c=document.createElement('canvas');
+      c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      cb(c.toDataURL('image/jpeg',0.7));};
+    img.onerror=function(){cb(r.result)};img.src=r.result;};
+  r.readAsDataURL(file);
+};
+
+function settingsJson(){var o=Object.assign({},state.settings||{});delete o.adminPin;return JSON.stringify(o);}
+
+function push(){
+  if(!ready||applying)return;var ops=[];
+  K.forEach(function(k){
+    var cur={};
+    (Array.isArray(state[k])?state[k]:[]).forEach(function(it,i){
+      if(it&&it.id){var s=JSON.stringify(it);
+        if(s.length>950000){badge('🔴 একটা ছবি/ডেটা অনেক বড়, ছোট ছবি দিন',false);return;}
+        cur[it.id]=s;if(!tm[k][it.id])tm[k][it.id]=Date.now()*1000-i;}
+    });
+    Object.keys(cur).forEach(function(id){
+      if(synced[k][id]!==cur[id]){synced[k][id]=cur[id];var d=cur[id],t=tm[k][id];
+        ops.push(function(b){b.set(col(k).doc(id),{d:d,t:t})});}
+    });
+    Object.keys(synced[k]).forEach(function(id){
+      if(!(id in cur)){delete synced[k][id];delete tm[k][id];ops.push(function(b){b.delete(col(k).doc(id))});}
+    });
+  });
+  var j=settingsJson();
+  if(sSet===null||j!==sSet){sSet=j;ops.push(function(b){b.set(meta.doc('settings'),{d:j})});}
+  for(var i=0;i<ops.length;i+=400){
+    var b=db.batch();ops.slice(i,i+400).forEach(function(f){f(b)});
+    b.commit().then(function(){badge('🟢 লাইভ সংযুক্ত',true)}).catch(function(e){badge('🔴 সেভ ব্যর্থ: '+(e.code||e.message),false);});
+  }
+}
+
+var orig=window.saveState;
+window.saveState=function(){
+  var r=orig.apply(this,arguments);
+  if(!applying&&ready){clearTimeout(pt);pt=setTimeout(function(){pt=null;push();},120);}
+  return r;
+};
+
+function schedUI(){
+  clearTimeout(ut);
+  ut=setTimeout(function run(){
+    var a=document.activeElement;
+    if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.type!=='file'&&a.type!=='button'){ut=setTimeout(run,1500);return;}
+    var u=state.currentUser;
+    if(u&&u.role!=='admin'){var f=(state.accounts||[]).find(function(x){return x.id===u.id});
+      if(f)state.currentUser=JSON.parse(JSON.stringify(f));}
+    applying=true;try{orig()}catch(e){}applying=false;
+    try{syncAllUI()}catch(e){}
+  },200);
+}
+
+function alertFresh(list){
+  var me=state.currentUser,adm=false;
+  try{adm=isAdminActive();}catch(e){}
+  list.forEach(function(h){
+    var mine=me&&Array.isArray(h.userIds)&&h.userIds.indexOf(me.id)>-1;
+    if((adm&&h.decision==='pending')||mine){
+      try{triggerMobileFrontNotification(h.category||'নতুন আপডেট',h.title||'',h.decision==='rejected'?'reject':'alert');}catch(e){}
+    }
+  });
+}
+
+function applySnap(k,snap,notify){
+  var arr=[],sy={},fresh=[],old=synced[k];
+  snap.docs.forEach(function(d){var x=d.data();
+    try{var o=JSON.parse(x.d);arr.push([x.t||0,o]);sy[d.id]=x.d;tm[k][d.id]=x.t||0;
+      if(k==='history'&&notify&&!old[d.id])fresh.push(o);}catch(e){}});
+  arr.sort(function(a,b){return b[0]-a[0]});
+  applying=true;synced[k]=sy;state[k]=arr.map(function(a){return a[1]});applying=false;
+  if(fresh.length)alertFresh(fresh);
+}
+function applySettings(s){
+  if(!s.exists)return;
+  try{var d=s.data().d;if(d===sSet)return;sSet=d;applying=true;
+    state.settings=Object.assign({},state.settings,JSON.parse(d));applying=false;}catch(e){applying=false;}
+}
+
+function listen(){
+  K.forEach(function(k){
+    col(k).onSnapshot(function(sn){
+      if(sn.metadata.hasPendingWrites)return;
+      if(sn.metadata.fromCache&&sn.empty)return;
+      if(pt){clearTimeout(pt);pt=null;push();}
+      applySnap(k,sn,true);schedUI();
+    },function(e){badge('🔴 পড়া ব্যর্থ: '+(e.code||e.message),false)});
+  });
+  meta.doc('settings').onSnapshot(function(s){
+    if(s.metadata.hasPendingWrites||(s.metadata.fromCache&&!s.exists))return;
+    applySettings(s);schedUI();
+  });
+}
+
+function start(){
+  badge('⏳ সংযোগ হচ্ছে...',true);
+  var jobs=K.map(function(k){return col(k).get({source:'server'})});
+  jobs.push(meta.doc('settings').get({source:'server'}));
+  jobs.push(meta.doc('seeded').get({source:'server'}));
+  Promise.all(jobs).then(function(res){
+    var seeded=res[res.length-1],settings=res[res.length-2];
+    if(!seeded.exists){
+      ready=true;push();meta.doc('seeded').set({at:Date.now()});
+    }else{
+      K.forEach(function(k,i){applySnap(k,res[i],false);});
+      if(settings.exists)applySettings(settings);
+      ready=true;schedUI();
+    }
+    listen();
+    badge('🟢 লাইভ সংযুক্ত',true);
+  }).catch(function(e){
+    ready=false;
+    badge('🔴 ক্লাউডে সংযোগ নেই ('+(e.code||e.message)+') — ডেটা নিরাপদ, ৫ সেকেন্ডে আবার চেষ্টা',false);
+    setTimeout(start,5000);
+  });
+}
+
+var rd=window.resetDemoData;
+window.resetDemoData=function(){
+  var t=prompt('⚠️ এটা সবার জন্য সব ইউজার, পণ্য ও অর্ডার মুছে দেবে। নিশ্চিত হলে RESET লিখুন:');
+  if(t!=='RESET')return;
+  rd();setTimeout(push,300);
+};
+
+var oLogin=window.handleLoginSubmit;
+window.handleLoginSubmit=function(e){
+  var ph=(document.getElementById('loginPhoneInput').value||'').replace(/\D/g,'');
+  oLogin.apply(this,arguments);
+  var u=state.currentUser;
+  if(u&&u.role!=='admin'&&String(u.phone||'').replace(/\D/g,'')===ph)switchTab('ebazar');
+};
+
+async function sha(t){
+  var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('tb1:'+t));
+  return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,'0')}).join('');
+}
+var oPin=window.handleAdminPinSubmit;
+window.handleAdminPinSubmit=async function(e){
+  e.preventDefault();
+  var inp=document.getElementById('adminPinInput'),pin=inp.value.trim();
+  try{
+    var s=await meta.doc('adminpin').get({source:'server'}),ok=false;
+    if(s.exists){ok=(await sha(pin))===s.data().h;}
+    else if(pin==='33433487'){
+      var np=prompt('নতুন অ্যাডমিন পিন দিন (কমপক্ষে ৬ সংখ্যা):');
+      if(!np||np.length<6){showToast('নতুন পিন সেট হয়নি, আবার চেষ্টা করুন','⚠️');return;}
+      await meta.doc('adminpin').set({h:await sha(np)});ok=true;pin=np;
+    }
+    if(!ok){showToast('ভুল অ্যাডমিন পিন!','⛔');return;}
+    inp.value=pin;state.settings.adminPin=pin;
+    oPin({preventDefault:function(){}});
+    state.settings.adminPin=Math.random().toString(36)+Date.now();
+  }catch(err){showToast('সার্ভারে সংযোগ নেই, একটু পরে চেষ্টা করুন','⚠️');}
+};
+
+function mask(){
+  document.querySelectorAll('span.font-mono.text-emerald-300').forEach(function(s){
+    if(s.textContent!=='••••••'&&s.closest('[id*="sers"]'))s.textContent='••••••';
+  });
+  document.querySelectorAll('span').forEach(function(s){
+    if(s.textContent.trim()==='ডেমো: 123456')s.remove();
+  });
+}
+new MutationObserver(mask).observe(document.body,{childList:true,subtree:true});
+mask();
+
+start();
+})();
+</script>
 
 
 
