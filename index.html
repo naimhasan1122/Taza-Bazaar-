@@ -10406,6 +10406,247 @@ function addShopButtons(){
 new MutationObserver(addShopButtons).observe(document.getElementById('productsGrid'),{childList:true});
 addShopButtons();
 
+/* ===== ঠিকানা, চ্যাট তথ্য, কাছের রাইডার (৩০ সেকেন্ড), লাইভ লোকেশন, ব্যাকগ্রাউন্ড নোটিফিকেশন ===== */
+geoId='tb';
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function sellerAcc(id){return (state.accounts||[]).find(function(a){return a.id===id});}
+function ordById(id){return state.orders.find(function(x){return x.id===id});}
+
+/* ১. দোকানের ঠিকানা */
+function addAddrLines(){
+  var g=document.getElementById('productsGrid');if(!g)return;
+  g.querySelectorAll('.tb-shop-btn').forEach(function(b){
+    if(b.parentElement.querySelector('.tb-addr'))return;
+    var m=(b.getAttribute('onclick')||'').match(/'([^']+)'/);
+    var a=m&&sellerAcc(m[1]);if(!a||!a.address)return;
+    var d=document.createElement('div');d.className='tb-addr';
+    d.style.cssText='font-size:11px;color:#475569;margin-top:4px';
+    d.textContent='📍 দোকানের ঠিকানা: '+a.address;
+    b.insertAdjacentElement('afterend',d);
+  });
+}
+new MutationObserver(addAddrLines).observe(document.getElementById('productsGrid'),{childList:true});
+addAddrLines();
+var oRC3=window.renderCartModal;
+window.renderCartModal=function(){
+  oRC3.apply(this,arguments);
+  var n=document.getElementById('checkoutRoutingNotice');
+  if(!n||!state.cart.length)return;
+  var a=sellerAcc(state.cart[0].sellerId);
+  if(a&&!n.querySelector('.tb-addr')){
+    var d=document.createElement('div');d.className='tb-addr';d.style.marginTop='4px';
+    d.textContent='📍 দোকান: '+state.cart[0].sellerName+' • ঠিকানা: '+(a.address||'—');
+    n.appendChild(d);
+  }
+};
+
+/* ২. বিক্রেতা নিশ্চিত করলে চ্যাটে তথ্য + কাছের রাইডার (৩০ সেকেন্ড) */
+function startPriority(id){
+  var o=ordById(id);if(!o||o.openToAllAt)return;
+  o.openToAllAt=Date.now()+30000;saveState();
+  function openAll(){var x=ordById(id);if(x){x.openToAllAt=Date.now();saveState();}}
+  if(!navigator.geolocation){openAll();return;}
+  navigator.geolocation.getCurrentPosition(function(p){
+    var loc={lat:p.coords.latitude,lng:p.coords.longitude,t:Date.now()};
+    db.collection('tb_loc').where('kind','==','rider').get().then(function(sn){
+      var y=ordById(id);if(!y)return;
+      y.sellerLoc=loc;
+      var best=null,bd=1e9;
+      sn.docs.forEach(function(d){
+        var r=d.data();
+        if(Date.now()-r.t>30*60000)return;
+        try{if(isRiderLockedByPendingDeposit(r.id))return;}catch(e){}
+        var dd=km(loc.lat,loc.lng,r.lat,r.lng);
+        if(dd<bd){bd=dd;best=r;}
+      });
+      if(best){y.priorityRiderId=best.id;y.priorityKm=bd;}else{y.openToAllAt=Date.now();}
+      saveState();
+    }).catch(function(){var y=ordById(id);if(y){y.sellerLoc=loc;y.openToAllAt=Date.now();saveState();}});
+  },function(){openAll();},{timeout:10000,maximumAge:60000});
+}
+var oSAR=window.sellerAcceptRiderOrder;
+window.sellerAcceptRiderOrder=function(orderId,sellerId){
+  var u=state.currentUser;
+  oSAR.apply(this,arguments);
+  var o=ordById(orderId);if(!o)return;
+  var sid=sellerId||u.id,sa=sellerAcc(sid)||{};
+  o.postedSellers=o.postedSellers||[];
+  if(o.postedSellers.indexOf(sid)<0){
+    o.postedSellers.push(sid);
+    if(!o.buyerInfoPosted){
+      o.buyerInfoPosted=true;
+      appendOrderSystemChat(o,'ক্রেতা',o.buyerName,'👤 ক্রেতা: '+esc(o.buyerName)+' • 📞 '+esc(o.buyerPhone)+' • 📍 ঠিকানা: '+esc(o.buyerAddress));
+    }
+    appendOrderSystemChat(o,'বিক্রেতা',sa.name||o.targetSellerName,'🏪 দোকান: '+esc(sa.name||o.targetSellerName)+' • 📞 '+esc(sa.phone||'—')+' • 📍 ঠিকানা: '+esc(sa.address||'—'));
+  }
+  saveState();syncAllUI();
+  if(!o.openToAllAt)startPriority(orderId);
+};
+
+/* কাছের রাইডার আগে, বাকিরা ৩০ সেকেন্ড পর */
+var oRCm=window.riderClickComing;
+window.riderClickComing=function(orderId){
+  var o=ordById(orderId),me=state.currentUser;
+  if(o&&!o.riderId&&o.priorityRiderId&&o.priorityRiderId!==me.id&&Date.now()<(o.openToAllAt||0)){
+    showToast('এই অর্ডার আগে সবচেয়ে কাছের রাইডারকে দেওয়া হয়েছে। ৩০ সেকেন্ড পর সবাই নিতে পারবেন।','⏳');return;
+  }
+  var had=o&&o.riderId;
+  oRCm.apply(this,arguments);
+  o=ordById(orderId);
+  if(o&&o.riderId===me.id&&!had){
+    o.riderLiveOn=true;
+    appendOrderSystemChat(o,'রাইডার',me.name,'🛵 রাইডার: '+esc(me.name)+' • 📞 '+esc(me.phone||'—')+' — লাইভ লোকেশন চালু হয়েছে (ম্যাপ বাটন চাপুন)');
+    saveState();syncAllUI();
+  }
+};
+var notified={};try{notified=JSON.parse(localStorage.getItem('tb_notified')||'{}');}catch(e){}
+function riderCheck(){
+  var me=state.currentUser;if(!me||me.role!=='rider')return;
+  try{if(isRiderLockedByPendingDeposit(me.id))return;}catch(e){}
+  state.orders.forEach(function(o){
+    if(o.riderId)return; /* কেউ নিয়ে ফেললে আর নোটিফিকেশন নয় */
+    if(o.sellerRejected||!o.adminPaymentApproved)return;
+    if(!o.confirmedSellerIds||!o.confirmedSellerIds.length)return;
+    if(o.status==='seller_rejected'||o.status==='payment_rejected')return;
+    var mine=o.priorityRiderId===me.id,open=o.openToAllAt&&Date.now()>=o.openToAllAt;
+    if(!(mine||open))return;
+    var key=o.id+(mine?':p':':a');
+    if(notified[key])return;
+    notified[key]=1;
+    try{localStorage.setItem('tb_notified',JSON.stringify(notified));}catch(e){}
+    var sa=sellerAcc(o.targetSellerId)||{};
+    triggerMobileFrontNotification(mine?'নতুন অর্ডার — আপনি সবচেয়ে কাছে!':'নতুন অর্ডার',
+      'দোকান: '+(o.targetSellerName||'')+' • '+(sa.address||'')+(mine?' — ৩০ সেকেন্ডের মধ্যে নিন':' — আগে নিলে আপনার'),'alert');
+  });
+}
+setInterval(riderCheck,5000);
+
+/* ৩. লাইভ লোকেশন (আলাদা ডকুমেন্টে) */
+var locs={},watching={};
+function watchOrderLocs(){
+  var me=state.currentUser;if(!me)return;
+  state.orders.forEach(function(o){
+    if(watching[o.id])return;
+    var inv=o.buyerId===me.id||o.riderId===me.id||(getOrderSellerIds(o).indexOf(me.id)>-1);
+    if(!inv||o.deliveryCompleted||o.status==='settled_credited')return;
+    watching[o.id]=db.collection('tb_loc').doc(o.id).onSnapshot(function(s){if(s.exists)locs[o.id]=s.data();});
+  });
+}
+setInterval(watchOrderLocs,5000);
+var rGeo=null,lastRPub=0,lastOrdPub=0;
+function trackRiderSelf(){
+  var u=state.currentUser;
+  if(!u||u.role!=='rider'||!navigator.geolocation||rGeo!==null)return;
+  rGeo=navigator.geolocation.watchPosition(function(pos){
+    var me=state.currentUser;if(!me||me.role!=='rider')return;
+    var now=Date.now(),c=pos.coords;
+    var o=state.orders.find(function(x){return x.riderId===me.id&&x.riderComing&&!x.deliveryCompleted});
+    if(o&&now-lastOrdPub>8000){lastOrdPub=now;db.collection('tb_loc').doc(o.id).set({rider:{lat:c.latitude,lng:c.longitude,t:now}},{merge:true});}
+    if(now-lastRPub>60000){lastRPub=now;db.collection('tb_loc').doc('rider_'+me.id).set({kind:'rider',id:me.id,lat:c.latitude,lng:c.longitude,t:now});}
+  },function(){},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+}
+setInterval(trackRiderSelf,4000);
+var bGeo=null,lastBPub=0;
+function trackBuyer(){
+  var u=state.currentUser;
+  if(!u||u.role!=='buyer'||!navigator.geolocation||bGeo!==null)return;
+  if(!state.orders.some(function(x){return x.buyerId===u.id&&x.buyerLiveOn&&!x.deliveryCompleted}))return;
+  bGeo=navigator.geolocation.watchPosition(function(pos){
+    var me=state.currentUser;if(!me)return;
+    var o=state.orders.find(function(x){return x.buyerId===me.id&&x.buyerLiveOn&&!x.deliveryCompleted});
+    var now=Date.now();
+    if(!o||now-lastBPub<10000)return;
+    lastBPub=now;
+    db.collection('tb_loc').doc(o.id).set({buyer:{lat:pos.coords.latitude,lng:pos.coords.longitude,t:now}},{merge:true});
+  },function(){},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+}
+setInterval(trackBuyer,4000);
+
+/* রাইডার অর্ডার হাতে নিলে ক্রেতার লোকেশন চালু */
+var oPick=window.riderConfirmPickedUp;
+window.riderConfirmPickedUp=function(orderId){
+  oPick.apply(this,arguments);
+  var o=ordById(orderId);if(!o)return;
+  o.buyerLiveOn=true;
+  appendOrderSystemChat(o,'সিস্টেম','ই-বাজার','📍 রাইডার পণ্য নিয়েছেন — ক্রেতার লাইভ লোকেশন চালু। ঠিকানা: '+esc(o.buyerAddress)+' • 📞 '+esc(o.buyerPhone));
+  recordHistoryEntry({category:'ক্রেতার লোকেশন চালু',title:'অর্ডার '+o.id+': রাইডার পণ্য নিয়েছেন। আপনার লাইভ লোকেশন চালু হয়েছে — অ্যাপ খোলা রাখুন।',actor:'সিস্টেম',amount:0,decision:'accepted',userIds:[o.buyerId]});
+  saveState();syncAllUI();
+};
+
+/* ম্যাপ: রাইডার / দোকান / ক্রেতা ট্যাব + দূরত্ব */
+var mapState={id:null,which:null},lastMapHtml='';
+function allowedTabs(o){
+  var me=state.currentUser,adm=false;try{adm=isAdminActive()}catch(e){}
+  if(adm)return ['rider','seller','buyer'];
+  if(me&&me.role==='rider')return o.buyerLiveOn?['seller','buyer']:['seller'];
+  return ['rider'];
+}
+function renderMap(){
+  var m=document.getElementById('liveMapModal');
+  if(!m||m.style.display==='none'||!mapState.id)return;
+  var o=ordById(mapState.id);if(!o)return;
+  var L=locs[o.id]||{},sa=sellerAcc(o.targetSellerId)||{},tabs=allowedTabs(o);
+  if(tabs.indexOf(mapState.which)<0)mapState.which=tabs[0];
+  var pts={rider:L.rider||null,seller:o.sellerLoc||null,buyer:L.buyer||null};
+  var addr={rider:'',seller:sa.address||'',buyer:o.buyerAddress||''};
+  var names={rider:'🛵 রাইডার',seller:'🏪 দোকান',buyer:'🏠 ক্রেতা'};
+  var w=mapState.which,p=pts[w],src='',info='';
+  if(p){src='https://maps.google.com/maps?q='+p.lat+','+p.lng+'&z=15&output=embed';
+    info=names[w]+': '+p.lat.toFixed(4)+', '+p.lng.toFixed(4)+' (আপডেট '+new Date(p.t).toLocaleTimeString('bn-BD')+')';}
+  else if(addr[w]){src='https://maps.google.com/maps?q='+encodeURIComponent(addr[w])+'&z=14&output=embed';
+    info=names[w]+'র ঠিকানা: '+esc(addr[w])+' (লাইভ লোকেশন এখনো আসেনি)';}
+  else info=names[w]+'র লোকেশন এখনো আসেনি। অ্যাপ খোলা রেখে লোকেশনের অনুমতি দিতে হবে।';
+  var dist='';
+  if(pts.rider&&pts.seller)dist+='🛵→🏪 রাইডার থেকে দোকান: '+km(pts.rider.lat,pts.rider.lng,pts.seller.lat,pts.seller.lng).toFixed(1)+' কিমি (সরলরেখায়)<br>';
+  if(pts.rider&&pts.buyer)dist+='🛵→🏠 রাইডার থেকে ক্রেতা: '+km(pts.rider.lat,pts.rider.lng,pts.buyer.lat,pts.buyer.lng).toFixed(1)+' কিমি (সরলরেখায়)<br>';
+  var dest=p?p.lat+','+p.lng:encodeURIComponent(addr[w]||'');
+  var org=pts.rider&&w!=='rider'?'&origin='+pts.rider.lat+','+pts.rider.lng:'';
+  var tb=tabs.map(function(t){return '<button onclick="tbMapTab(\''+t+'\')" style="flex:1;padding:7px;border:0;font-size:12px;font-weight:800;background:'+(t===w?'#047857':'#e2e8f0')+';color:'+(t===w?'#fff':'#334155')+'">'+names[t]+'</button>';}).join('');
+  var html='<div style="background:#fff;width:100%;max-width:520px;border-radius:16px;overflow:hidden;font-family:sans-serif">'
+   +'<div style="padding:10px 14px;background:#065f46;color:#fff;display:flex;justify-content:space-between;align-items:center"><b style="font-size:13px">📍 লাইভ ম্যাপ ('+esc(o.id)+')</b><button id="lmClose" style="background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:999px;width:26px;height:26px">✕</button></div>'
+   +'<div style="display:flex">'+tb+'</div>'
+   +(src?'<iframe src="'+src+'" style="width:100%;height:320px;border:0"></iframe>':'<div style="height:120px"></div>')
+   +'<div style="padding:10px 14px"><div style="font-size:12px;font-weight:700">'+info+'</div><div style="font-size:12px;color:#334155;margin-top:4px">'+dist+'</div>'
+   +'<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1'+org+'&destination='+dest+'" style="display:inline-block;margin-top:8px;padding:7px 12px;background:#047857;color:#fff;border-radius:10px;font-size:12px;font-weight:700;text-decoration:none">🧭 গুগল ম্যাপে রুট দেখুন</a></div></div>';
+  if(html===lastMapHtml)return;
+  lastMapHtml=html;m.innerHTML=html;
+  document.getElementById('lmClose').onclick=function(){m.style.display='none'};
+}
+window.tbMapTab=function(w){mapState.which=w;lastMapHtml='';renderMap();};
+window.openLiveMap=function(orderId,which){
+  var m=document.getElementById('liveMapModal');
+  if(!m){m=document.createElement('div');m.id='liveMapModal';
+    m.style.cssText='position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,.85);display:flex;align-items:center;justify-content:center;padding:12px';
+    document.body.appendChild(m);}
+  mapState.id=orderId;mapState.which=which||null;lastMapHtml='';
+  m.style.display='flex';renderMap();
+};
+setInterval(renderMap,6000);
+
+/* ৪. ব্যাকগ্রাউন্ড / অন্য ট্যাবে থাকলে ফোনের নোটিফিকেশন */
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
+var oTMF=window.triggerMobileFrontNotification;
+window.triggerMobileFrontNotification=function(title,body,type){
+  oTMF.apply(this,arguments);
+  if(document.hidden&&'Notification' in window&&Notification.permission==='granted'&&navigator.serviceWorker){
+    navigator.serviceWorker.ready.then(function(r){
+      r.showNotification(title,{body:body,vibrate:[200,100,200],tag:'tb-'+Date.now()});
+    }).catch(function(){});
+  }
+};
+function permBtn(){
+  if(!('Notification' in window))return;
+  var b=document.getElementById('tbPermBtn');
+  if(Notification.permission!=='default'){if(b)b.remove();return;}
+  if(b)return;
+  b=document.createElement('button');b.id='tbPermBtn';
+  b.style.cssText='position:fixed;left:8px;bottom:112px;z-index:99999;padding:6px 12px;border-radius:999px;background:#f59e0b;color:#111;border:0;font:800 11px sans-serif';
+  b.textContent='🔔 ব্যাকগ্রাউন্ড নোটিফিকেশন চালু করুন';
+  b.onclick=function(){Notification.requestPermission().then(permBtn);};
+  document.body.appendChild(b);
+}
+setInterval(permBtn,3000);
+
 start();
 })();
 
