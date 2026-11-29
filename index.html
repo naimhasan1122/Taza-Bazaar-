@@ -9994,7 +9994,6 @@ if (typeof _origRenderProductsGridForVisibility === 'function') {
     }
 })();
 </script>
-
 <script>
 (function(){
 var K=['accounts','products','orders','ads','riderDeposits','packageRequests','registrationRequests','withdrawalRequests','passwordResetRequests','history'];
@@ -10180,9 +10179,236 @@ function mask(){
 }
 new MutationObserver(mask).observe(document.body,{childList:true,subtree:true});
 mask();
+/* ===== সরাসরি দোকান: ওয়ালেট নয়, নিজের ডেলিভারি চার্জ ===== */
+window.sellerCompleteDirectOrder=function(orderId){
+  var ord=state.orders.find(function(o){return o.id===orderId});
+  if(!ord)return;
+  ord.status='direct_completed';
+  recordHistoryEntry({category:'সরাসরি ডেলিভারি সম্পন্ন',
+    title:'অর্ডার '+ord.id+' সরাসরি ডেলিভারি সম্পন্ন ('+formatMoney(ord.totalAmount||ord.subtotal)+') — টাকা বিক্রেতা সরাসরি পেয়েছেন',
+    actor:ord.targetSellerName,amount:ord.totalAmount||ord.subtotal,decision:'accepted',
+    userIds:[ord.buyerId,ord.targetSellerId].filter(Boolean)});
+  saveState();syncAllUI();
+  triggerMobileFrontNotification('সরাসরি ডেলিভারি সম্পন্ন ('+orderId+')','টাকা বিক্রেতা সরাসরি পেয়েছেন, ওয়ালেটে যুক্ত হবে না।','alert');
+};
+
+function mountSelfFee(){
+  var box=document.getElementById('selfDeliveryPaymentBox');
+  if(!box||document.getElementById('selfDelFeeInput'))return;
+  var d=document.createElement('div');
+  d.innerHTML='<label class="block text-[11px] font-bold text-amber-800 mb-1">আপনার ডেলিভারি চার্জ (৳) — ০ লিখলে ফ্রি</label><input type="number" id="selfDelFeeInput" min="0" value="0" class="w-full px-3 py-1.5 bg-white border border-amber-300 rounded-xl text-xs font-bold">';
+  box.insertBefore(d,box.firstChild);
+}
+var oRAP=window.renderAddProductTab;
+window.renderAddProductTab=function(){var r=oRAP.apply(this,arguments);mountSelfFee();return r;};
+
+var oSubmit=window.handleAddProductSubmit;
+window.handleAddProductSubmit=function(e){
+  var n=state.products.length;
+  var fee=Math.max(0,Number((document.getElementById('selfDelFeeInput')||{}).value)||0);
+  var direct=state.newProductHasRider===false;
+  oSubmit.apply(this,arguments);
+  if(direct&&state.products.length>n){state.products[0].selfDeliveryFee=fee;saveState();}
+};
+
+var oAdd=window.addToCart;
+window.addToCart=function(pid){
+  var p=state.products.find(function(x){return x.id===pid});
+  var n=state.cart.length,q=state.cart.reduce(function(s,i){return s+i.qty},0);
+  oAdd.apply(this,arguments);
+  var q2=state.cart.reduce(function(s,i){return s+i.qty},0);
+  if(p&&q2>q){var it=state.cart.find(function(c){return c.productId===pid});
+    if(it)it.selfFee=p.hasRider===false?Number(p.selfDeliveryFee||0):0;saveState();}
+};
+function cartSelfFee(){
+  var m=0;state.cart.forEach(function(i){m=Math.max(m,Number(i.selfFee||0));});return m;
+}
+var oRC=window.renderCartModal;
+window.renderCartModal=function(){
+  oRC.apply(this,arguments);
+  if(!state.cart.length||state.cart[0].hasRider!==false)return;
+  var f=cartSelfFee(),sub=state.cart.reduce(function(s,i){return s+i.price*i.qty},0);
+  document.getElementById('cartDeliveryRow').classList.remove('hidden');
+  document.getElementById('cartDeliveryDisplay').textContent=formatMoney(f);
+  document.getElementById('cartGrandTotalDisplay').textContent=formatMoney(sub+f);
+  var pn=document.getElementById('dirPayNowBadge');
+  if(pn)pn.textContent='ফুল পেমেন্ট: '+formatMoney(sub+f);
+};
+var oCO=window.handleCheckoutSubmit;
+window.handleCheckoutSubmit=function(e){
+  var direct=state.cart.length&&state.cart[0].hasRider===false;
+  var f=direct?cartSelfFee():0,before=state.orders.length;
+  oCO.apply(this,arguments);
+  if(direct&&state.orders.length>before){
+    var o=state.orders[0];o.deliveryCharge=f;o.totalAmount=o.subtotal+f;
+    if(o.paymentMode==='direct_full'){o.paidAmount=o.totalAmount;o.dueAtDelivery=0;
+      if(o.paymentProof)o.paymentProof.amount=o.totalAmount;}
+    else{o.dueAtDelivery=o.totalAmount;}
+    saveState();syncAllUI();
+  }
+};
+
+/* ===== লাইভ ম্যাপ ও দূরত্ব ===== */
+function km(a,b,c,d){
+  var R=6371,t=Math.PI/180,x=(c-a)*t,y=(d-b)*t;
+  var h=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*t)*Math.cos(c*t)*Math.sin(y/2)*Math.sin(y/2);
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+var geoId=null;
+function trackRider(){
+  var u=state.currentUser;
+  if(!u||u.role!=='rider'||!navigator.geolocation||geoId!==null)return;
+  geoId=navigator.geolocation.watchPosition(function(pos){
+    var o=state.orders.find(function(x){return x.riderId===u.id&&x.riderComing&&!x.deliveryCompleted});
+    if(!o)return;
+    var old=o.riderLoc;
+    if(old&&Math.abs(old.lat-pos.coords.latitude)<0.0002&&Math.abs(old.lng-pos.coords.longitude)<0.0002)return;
+    o.riderLoc={lat:pos.coords.latitude,lng:pos.coords.longitude,t:Date.now()};
+    saveState();
+  },function(){},{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
+}
+setInterval(trackRider,4000);
+
+window.openLiveMap=function(orderId){
+  var o=state.orders.find(function(x){return x.id===orderId});
+  if(!o)return;
+  var m=document.getElementById('liveMapModal');
+  if(!m){m=document.createElement('div');m.id='liveMapModal';
+    m.style.cssText='position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,.85);display:flex;align-items:center;justify-content:center;padding:12px';
+    document.body.appendChild(m);}
+  var rl=o.riderLoc,addr=encodeURIComponent(o.buyerAddress||'');
+  var info='',src='';
+  if(rl){
+    src='https://maps.google.com/maps?q='+rl.lat+','+rl.lng+'&z=15&output=embed';
+    info='🛵 রাইডার: '+rl.lat.toFixed(4)+', '+rl.lng.toFixed(4)+' (আপডেট: '+new Date(rl.t).toLocaleTimeString('bn-BD')+')';
+  }else{
+    src='https://maps.google.com/maps?q='+addr+'&z=14&output=embed';
+    info='রাইডারের লোকেশন এখনো আসেনি। রাইডার অ্যাপ খুলে লোকেশনের অনুমতি দিলে দেখা যাবে।';
+  }
+  var dist='';
+  if(rl&&navigator.geolocation){dist='<div id="lmDist" style="font-size:12px;color:#334155;margin-top:4px">আপনার থেকে দূরত্ব হিসাব হচ্ছে...</div>';}
+  m.innerHTML='<div style="background:#fff;width:100%;max-width:520px;border-radius:16px;overflow:hidden;font-family:sans-serif">'
+   +'<div style="padding:10px 14px;background:#065f46;color:#fff;display:flex;justify-content:space-between;align-items:center"><b style="font-size:13px">📍 লাইভ ম্যাপ ('+o.id+')</b><button id="lmClose" style="background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:999px;width:26px;height:26px">✕</button></div>'
+   +'<iframe src="'+src+'" style="width:100%;height:340px;border:0"></iframe>'
+   +'<div style="padding:10px 14px"><div style="font-size:12px;font-weight:700">'+info+'</div>'+dist
+   +'<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin='+(rl?rl.lat+','+rl.lng:'')+'&destination='+addr+'" style="display:inline-block;margin-top:8px;padding:7px 12px;background:#047857;color:#fff;border-radius:10px;font-size:12px;font-weight:700;text-decoration:none">🧭 গুগল ম্যাপে রুট দেখুন</a></div></div>';
+  m.style.display='flex';
+  document.getElementById('lmClose').onclick=function(){m.style.display='none'};
+  if(rl&&navigator.geolocation){
+    navigator.geolocation.getCurrentPosition(function(p){
+      var el=document.getElementById('lmDist');
+      if(el)el.textContent='📏 আপনার অবস্থান থেকে রাইডার প্রায় '+km(p.coords.latitude,p.coords.longitude,rl.lat,rl.lng).toFixed(1)+' কিমি দূরে (সরলরেখায়)';
+    },function(){var el=document.getElementById('lmDist');if(el)el.textContent='';});
+  }
+};
+function addMapButtons(){
+  var c=document.getElementById('ordersListContainer');
+  if(!c)return;
+  c.querySelectorAll('[onclick^="openOrderChatModal"]').forEach(function(b){
+    var m=(b.getAttribute('onclick')||'').match(/'([^']+)'/);
+    if(!m)return;
+    var host=b.parentElement;
+    if(!host||host.querySelector('.tb-map-btn'))return;
+    if(b.tagName!=='BUTTON')return;
+    var x=document.createElement('button');
+    x.type='button';x.className='tb-map-btn px-3 py-1 rounded-xl bg-emerald-700 text-white font-extrabold text-[11px]';
+    x.style.marginLeft='6px';x.textContent='🗺️ লাইভ ম্যাপ';
+    x.setAttribute('onclick',"openLiveMap('"+m[1]+"')");
+    b.insertAdjacentElement('afterend',x);
+  });
+}
+new MutationObserver(addMapButtons).observe(document.getElementById('ordersListContainer'),{childList:true});
+
+/* ===== দোকানের সব পণ্য (সব দেখুন) + এক ব্যাগে এক দোকান ===== */
+var shopSel=null;
+function closeShop(){var m=document.getElementById('tbShopModal');if(m)m.style.display='none';}
+window.tbShopClose=closeShop;
+window.openShopView=function(sid){
+  if(sid)shopSel=sid;
+  var m=document.getElementById('tbShopModal');
+  if(!m){m=document.createElement('div');m.id='tbShopModal';
+    m.style.cssText='position:fixed;inset:0;z-index:99997;background:rgba(15,23,42,.8);display:flex;align-items:flex-end;justify-content:center';
+    document.body.appendChild(m);}
+  var me=state.currentUser,adm=false;try{adm=isAdminActive()}catch(e){}
+  var list=state.products.filter(function(p){
+    return p.sellerId===shopSel&&(!p.hiddenBySeller||adm||(me&&me.id===p.sellerId));});
+  var name=list.length?list[0].sellerName:'দোকান';
+  var cartQty=state.cart.reduce(function(s,i){return s+i.qty},0);
+  function row(p){
+    var c=state.cart.find(function(x){return x.productId===p.id});
+    var q=c?c.qty:0,out=Number(p.stock)<=0;
+    var btn=out?'<span style="font-size:11px;color:#e11d48;font-weight:700">স্টক শেষ</span>'
+      :(q>0?'<button onclick="tbShopDec(\''+p.id+'\')" style="width:26px;height:26px;border-radius:8px;background:#e2e8f0;border:0;font-weight:800">−</button><b style="padding:0 6px">'+toBn(q)+'</b>':'')
+       +'<button onclick="tbShopAdd(\''+p.id+'\')" style="padding:5px 10px;border-radius:8px;background:#047857;color:#fff;border:0;font-size:11px;font-weight:800">'+(q>0?'+':'🛍️ ব্যাগে')+'</button>';
+    return '<div style="display:flex;align-items:center;gap:8px;padding:8px;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:6px">'
+      +'<img src="'+(p.img||getCategoryFallbackImg(p.category))+'" style="width:46px;height:46px;border-radius:8px;object-fit:cover">'
+      +'<div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:700">'+p.name+'</div>'
+      +'<div style="font-size:11px;color:#64748b">'+formatMoney(p.price)+'/'+p.unit+' • স্টক: '+toBn(p.stock)+'</div></div>'
+      +'<div style="display:flex;align-items:center">'+btn+'</div></div>';
+  }
+  var rid=list.filter(function(p){return p.hasRider!==false}),dir=list.filter(function(p){return p.hasRider===false});
+  var html='<div style="background:#fff;width:100%;max-width:560px;max-height:88vh;border-radius:20px 20px 0 0;display:flex;flex-direction:column;font-family:sans-serif">'
+   +'<div style="padding:12px 14px;background:#065f46;color:#fff;border-radius:20px 20px 0 0;display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">🏪 '+name+' ('+toBn(list.length)+' পণ্য)</b><button onclick="tbShopClose()" style="background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:999px;width:28px;height:28px">✕</button></div>'
+   +'<div style="padding:10px 12px;overflow-y:auto;flex:1">';
+  if(rid.length)html+='<div style="font-size:12px;font-weight:800;color:#065f46;margin:4px 0">🛵 রাইডার যুক্ত (একসাথে অর্ডার হবে)</div>'+rid.map(row).join('');
+  if(dir.length)html+='<div style="font-size:12px;font-weight:800;color:#b45309;margin:10px 0 4px">🏪 সরাসরি দোকান (আলাদা অর্ডার হবে)</div>'+dir.map(row).join('');
+  if(!list.length)html+='<p style="text-align:center;color:#94a3b8;padding:20px">কোনো পণ্য নেই</p>';
+  html+='</div><div style="padding:10px 12px;border-top:1px solid #e2e8f0"><button onclick="tbShopClose();openCartModal()" style="width:100%;padding:11px;border-radius:12px;background:#f59e0b;border:0;font-weight:800;font-size:13px">🛍️ ব্যাগ খুলুন ('+toBn(cartQty)+' টি)</button></div></div>';
+  m.innerHTML=html;m.style.display='flex';
+  m.onclick=function(e){if(e.target===m)closeShop();};
+};
+window.tbShopAdd=function(pid){
+  addToCart(pid);
+  var m=document.getElementById('tbShopModal');
+  if(m&&m.style.display!=='none')openShopView();
+};
+window.tbShopDec=function(pid){changeCartQty(pid,-1);openShopView();};
+
+/* এক ব্যাগে শুধু এক দোকানের পণ্য */
+var oAdd2=window.addToCart;
+window.addToCart=function(pid){
+  var p=state.products.find(function(x){return x.id===pid});
+  if(p&&state.cart.length&&state.cart[0].sellerId!==p.sellerId){
+    showToast('ব্যাগে আছে "'+state.cart[0].sellerName+'" এর পণ্য। "'+p.sellerName+'" এর পণ্য আলাদা অর্ডারে দিন — আগে এই ব্যাগের অর্ডার শেষ করুন বা ব্যাগ খালি করুন।','ℹ️');
+    return;
+  }
+  return oAdd2.apply(this,arguments);
+};
+/* চেকআউটেও পুনরায় যাচাই (পুরনো ব্যাগে মিশ্র দোকান থাকলে আটকাবে) */
+var oCO2=window.handleCheckoutSubmit;
+window.handleCheckoutSubmit=function(e){
+  var ids={};state.cart.forEach(function(i){ids[i.sellerId]=1;});
+  if(Object.keys(ids).length>1){
+    e.preventDefault();
+    showToast('ব্যাগে একাধিক দোকানের পণ্য আছে। এক দোকানের পণ্য রেখে বাকিগুলো বাদ দিন, তারপর অর্ডার দিন।','⚠️');
+    return;
+  }
+  return oCO2.apply(this,arguments);
+};
+
+/* প্রতিটা পণ্যের কার্ডে "সব দেখুন" বাটন */
+function addShopButtons(){
+  var g=document.getElementById('productsGrid');
+  if(!g)return;
+  g.querySelectorAll('button[onclick^="addToCart"]').forEach(function(b){
+    if(b.parentElement.querySelector('.tb-shop-btn'))return;
+    var m=(b.getAttribute('onclick')||'').match(/'([^']+)'/);
+    var p=m&&state.products.find(function(x){return x.id===m[1]});
+    if(!p)return;
+    var x=document.createElement('button');
+    x.type='button';x.className='tb-shop-btn';
+    x.style.cssText='width:100%;margin-top:6px;padding:7px;border-radius:12px;background:#ecfdf5;color:#065f46;border:1px solid #6ee7b7;font-size:12px;font-weight:800';
+    x.textContent='🏪 সব দেখুন ('+p.sellerName+')';
+    x.setAttribute('onclick',"openShopView('"+p.sellerId+"')");
+    b.insertAdjacentElement('afterend',x);
+  });
+}
+new MutationObserver(addShopButtons).observe(document.getElementById('productsGrid'),{childList:true});
+addShopButtons();
 
 start();
 })();
+
 </script>
 
 
