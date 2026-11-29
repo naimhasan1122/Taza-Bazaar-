@@ -10647,6 +10647,243 @@ function permBtn(){
 }
 setInterval(permBtn,3000);
 
+
+/* ===== ইউনিয়ন অনুযায়ী পণ্য ও রাইডার, সরাসরি অর্ডারে ক্রেতার তথ্য, জমে থাকা নোটিফিকেশন ===== */
+(function(){
+function q(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function nm(s){return String(s||'').replace(/ইউনিয়ন|ইউপি|পরিষদ/g,'').replace(/\s+/g,'').toLowerCase();}
+function accOf(id){return (state.accounts||[]).find(function(a){return a.id===id});}
+function known(){var o={};(state.accounts||[]).forEach(function(a){if(a&&a.union)o[nm(a.union)]=a.union;});return Object.keys(o).map(function(k){return o[k];});}
+function unionOf(a){
+  if(!a)return '';
+  if(a.union)return a.union;
+  var ad=nm(a.address),ks=known();
+  for(var i=0;i<ks.length;i++){if(nm(ks[i])&&ad.indexOf(nm(ks[i]))>-1)return ks[i];}
+  return '';
+}
+function me0(){var u=state.currentUser;if(!u||u.role==='admin')return null;return accOf(u.id)||u;}
+function isAdm(){try{return isAdminActive();}catch(e){return false;}}
+
+/* রাইডার এই অর্ডার নিতে পারবে কি? (একই ইউনিয়ন) */
+function riderOk(riderAcc,o){
+  var ru=unionOf(riderAcc);
+  if(!ru)return true;
+  var su=unionOf(accOf(o.targetSellerId));
+  if(!su)return true;
+  return nm(ru)===nm(su);
+}
+
+/* ১. ক্রেতা শুধু নিজের ইউনিয়নের পণ্য দেখবে */
+var oRPG=window.renderProductsGrid;
+window.renderProductsGrid=function(){
+  var orig=state.products,me=me0(),mu=me?unionOf(me):'';
+  try{
+    if(me&&mu&&!isAdm()){
+      state.products=orig.filter(function(p){
+        if(p.sellerId===me.id)return true;
+        var su=unionOf(accOf(p.sellerId));
+        return su&&nm(su)===nm(mu);
+      });
+    }
+    oRPG.apply(this,arguments);
+  }finally{state.products=orig;}
+  var g=document.getElementById('productsGrid');
+  var txt=mu?('📍 আপনার ইউনিয়ন: '+mu+' — শুধু এই ইউনিয়নের বিক্রেতাদের পণ্য দেখানো হচ্ছে'):'⚠️ আপনার ইউনিয়ন দেওয়া নেই, তাই সব পণ্য দেখাচ্ছে। অ্যাকাউন্ট ট্যাবে ইউনিয়ন সেভ করুন।';
+  var n=document.getElementById('tbUnNote');
+  if(g&&me&&!isAdm()){
+    if(!n){
+      n=document.createElement('div');n.id='tbUnNote';
+      n.style.cssText='font-size:12px;font-weight:800;margin:0 0 8px;padding:8px 10px;border-radius:12px';
+      g.insertAdjacentElement('beforebegin',n);
+    }
+    n.style.background=mu?'#ecfdf5':'#fef3c7';n.style.color=mu?'#065f46':'#92400e';
+    n.textContent=txt;
+  }else if(n){n.remove();}
+};
+
+/* নতুন অ্যাকাউন্ট ফর্মে ইউনিয়ন ও ওয়ার্ড */
+function mountFields(){
+  var a=document.getElementById('regAddressInput');
+  if(!a||document.getElementById('regUnionInput'))return;
+  var row=a.closest('.grid');if(!row)return;
+  var d=document.createElement('div');d.className='grid grid-cols-2 gap-2.5';
+  var ops='<option value="">ওয়ার্ড</option>';
+  for(var i=1;i<=9;i++)ops+='<option value="'+i+'">ওয়ার্ড '+toBn(i)+'</option>';
+  d.innerHTML='<div><label class="block text-xs font-bold text-slate-700 mb-1">ইউনিয়ন *</label><input type="text" id="regUnionInput" list="tbUnionList" required placeholder="ইউনিয়নের নাম" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm"></div>'
+   +'<div><label class="block text-xs font-bold text-slate-700 mb-1">ওয়ার্ড *</label><select id="regWardSelect" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold">'+ops+'</select></div>';
+  row.insertAdjacentElement('afterend',d);
+}
+function mountList(){
+  var dl=document.getElementById('tbUnionList');
+  if(!dl){dl=document.createElement('datalist');dl.id='tbUnionList';document.body.appendChild(dl);}
+  var h=known().map(function(u){return '<option value="'+q(u)+'">';}).join('');
+  if(dl.innerHTML!==h)dl.innerHTML=h;
+}
+setInterval(function(){mountFields();mountList();},3000);
+mountFields();
+
+var oREG=window.handleNewAccountRegistration;
+window.handleNewAccountRegistration=function(e){
+  var un=((document.getElementById('regUnionInput')||{}).value||'').trim();
+  var wd=(document.getElementById('regWardSelect')||{}).value||'';
+  if(!un||!wd){e.preventDefault();showToast('ইউনিয়ন ও ওয়ার্ড দিন!','⚠️');return;}
+  var before=state.accounts.length;
+  oREG.apply(this,arguments);
+  if(state.accounts.length>before){
+    var a=state.accounts[state.accounts.length-1];
+    a.union=un;a.ward=wd;
+    var rq=state.registrationRequests.find(function(r){return r.accountId===a.id});
+    if(rq){rq.union=un;rq.ward=wd;}
+    saveState();
+  }
+};
+
+/* পুরনো অ্যাকাউন্টের জন্য: অ্যাকাউন্ট ট্যাবে ইউনিয়ন সেট */
+var oRAT=window.renderAccountTab;
+window.renderAccountTab=function(){
+  oRAT.apply(this,arguments);
+  var u=state.currentUser,card=document.getElementById('currentAccountCard');
+  if(!u||u.role==='admin'||!card)return;
+  var old=document.getElementById('tbUnionEditor');if(old)old.remove();
+  var a=accOf(u.id)||u;
+  var ops='<option value="">ওয়ার্ড</option>';
+  for(var i=1;i<=9;i++)ops+='<option value="'+i+'"'+(String(a.ward||'')===String(i)?' selected':'')+'>ওয়ার্ড '+toBn(i)+'</option>';
+  var d=document.createElement('div');d.id='tbUnionEditor';
+  d.className='p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs space-y-2';
+  d.innerHTML='<div class="font-extrabold text-emerald-900">📍 আমার ইউনিয়ন ও ওয়ার্ড</div>'
+   +'<div class="grid grid-cols-2 gap-2"><input type="text" id="unEditInput" list="tbUnionList" value="'+q(unionOf(a))+'" placeholder="ইউনিয়নের নাম" class="px-3 py-2 bg-white border border-emerald-300 rounded-xl text-xs font-bold"><select id="wdEditSelect" class="px-3 py-2 bg-white border border-emerald-300 rounded-xl text-xs font-bold">'+ops+'</select></div>'
+   +'<button type="button" onclick="tbSaveUnion()" class="w-full py-2 bg-emerald-700 text-white font-extrabold rounded-xl">সেভ করুন</button>';
+  card.appendChild(d);
+};
+window.tbSaveUnion=function(){
+  var un=(document.getElementById('unEditInput').value||'').trim();
+  var wd=document.getElementById('wdEditSelect').value||'';
+  if(!un){showToast('ইউনিয়নের নাম লিখুন','⚠️');return;}
+  var u=state.currentUser,a=accOf(u.id);
+  if(a){a.union=un;a.ward=wd;}
+  u.union=un;u.ward=wd;
+  saveState();syncAllUI();showToast('ইউনিয়ন সেভ হয়েছে','✅');
+};
+
+/* ২. রাইডার শুধু নিজের ইউনিয়নের অর্ডার দেখবে ও নেবে */
+var oROT=window.renderOrdersTab;
+window.renderOrdersTab=function(){
+  var u=state.currentUser,orig=state.orders;
+  try{
+    if(u&&u.role==='rider'&&!isAdm()){
+      var ra=accOf(u.id)||u;
+      state.orders=orig.filter(function(o){return o.riderId===u.id||riderOk(ra,o);});
+    }
+    oROT.apply(this,arguments);
+  }finally{state.orders=orig;}
+};
+var oRCU=window.riderClickComing;
+window.riderClickComing=function(orderId){
+  var u=state.currentUser,o=state.orders.find(function(x){return x.id===orderId});
+  if(u&&u.role==='rider'&&o&&!o.riderId){
+    var ra=accOf(u.id)||u;
+    if(!riderOk(ra,o)){showToast('এই অর্ডার অন্য ইউনিয়নের। শুধু আপনার ইউনিয়নের অর্ডার নিতে পারবেন।','⚠️');return;}
+  }
+  return oRCU.apply(this,arguments);
+};
+
+/* অন্য ইউনিয়নের রাইডারের কাছে নতুন অর্ডারের নোটিফিকেশন যাবে না */
+var oTMF2=window.triggerMobileFrontNotification;
+window.triggerMobileFrontNotification=function(title,body,type){
+  var u=state.currentUser;
+  if(u&&u.role==='rider'&&String(title).indexOf('নতুন অর্ডার')===0){
+    var ra=accOf(u.id)||u;
+    var hit=state.orders.filter(function(o){return !o.riderId&&body&&String(body).indexOf('দোকান: '+(o.targetSellerName||'')+' ')===0;});
+    if(hit.length&&hit.every(function(o){return !riderOk(ra,o);}))return;
+  }
+  return oTMF2.apply(this,arguments);
+};
+
+/* সবচেয়ে কাছের রাইডার বাছাইয়ে একই ইউনিয়নের রাইডার ধরা */
+var fixing={};
+function fixPriority(){
+  var u=state.currentUser;if(!u||u.role==='rider'||u.role==='buyer')return;
+  state.orders.forEach(function(o){
+    if(o.riderId||!o.priorityRiderId||o.prioFixed||fixing[o.id])return;
+    var inv=false;try{inv=getOrderSellerIds(o).indexOf(u.id)>-1;}catch(e){}
+    if(!inv)return;
+    var pr=accOf(o.priorityRiderId);
+    if(riderOk(pr,o)){o.prioFixed=true;saveState();return;}
+    fixing[o.id]=1;
+    db.collection('tb_loc').where('kind','==','rider').get().then(function(sn){
+      var y=state.orders.find(function(x){return x.id===o.id});if(!y)return;
+      var best=null,bd=1e9;
+      sn.docs.forEach(function(d){
+        var r=d.data();
+        if(Date.now()-r.t>30*60000)return;
+        if(!riderOk(accOf(r.id),y))return;
+        var dd=y.sellerLoc?km(y.sellerLoc.lat,y.sellerLoc.lng,r.lat,r.lng):0;
+        if(dd<bd){bd=dd;best=r;}
+      });
+      if(best){y.priorityRiderId=best.id;y.priorityKm=bd;}
+      else{y.priorityRiderId=null;y.openToAllAt=Date.now();}
+      y.prioFixed=true;saveState();
+    }).catch(function(){var y=state.orders.find(function(x){return x.id===o.id});if(y){y.priorityRiderId=null;y.openToAllAt=Date.now();y.prioFixed=true;saveState();}});
+  });
+}
+setInterval(fixPriority,4000);
+
+/* ৩. সরাসরি দোকানের অর্ডারে ক্রেতার নাম, মোবাইল, ঠিকানা বিক্রেতার কাছে */
+var oCO4=window.handleCheckoutSubmit;
+window.handleCheckoutSubmit=function(e){
+  var direct=state.cart.length&&state.cart[0].hasRider===false;
+  var before=state.orders.length;
+  var r=oCO4.apply(this,arguments);
+  if(direct&&state.orders.length>before){
+    var o=state.orders[0];
+    var h=state.history.find(function(x){return x.category==='সরাসরি দোকান অর্ডার'&&String(x.title).indexOf(o.id)>-1});
+    if(h)h.title='নতুন সরাসরি অর্ডার '+o.id+' — ক্রেতা: '+o.buyerName+' • মোবাইল: '+o.buyerPhone+' • ঠিকানা: '+o.buyerAddress;
+    saveState();
+  }
+  return r;
+};
+function directBoxes(){
+  var c=document.getElementById('ordersListContainer');if(!c)return;
+  var u=state.currentUser;if(!u||u.role==='buyer')return;
+  Array.prototype.forEach.call(c.children,function(card){
+    if(card.querySelector('.tb-dbox'))return;
+    var o=state.orders.find(function(x){return x.hasRiderOrder===false&&card.textContent.indexOf(x.id)>-1});
+    if(!o)return;
+    var b=document.createElement('div');b.className='tb-dbox';
+    b.style.cssText='padding:10px;border-radius:12px;background:#fef3c7;border:2px solid #f59e0b;font-size:12px;font-weight:700;color:#78350f';
+    b.innerHTML='🏠 ডেলিভারির তথ্য (ক্রেতা)<br>👤 '+q(o.buyerName)+'<br>📞 <a href="tel:'+q(o.buyerPhone)+'" style="color:#b45309">'+q(o.buyerPhone)+'</a><br>📍 '+q(o.buyerAddress);
+    card.insertBefore(b,card.children[1]||null);
+  });
+}
+new MutationObserver(directBoxes).observe(document.getElementById('ordersListContainer'),{childList:true});
+directBoxes();
+
+/* ৪. অ্যাপ বন্ধ/অফলাইনে জমে থাকা নোটিফিকেশন, খোলার পর আসবে */
+var loadT=Date.now(),SK='tb_seen_';
+function histTs(h){var m=String(h.id||'').match(/^HST-(\d{10,})/);return m?Number(m[1]):0;}
+function catchUp(){
+  var u=state.currentUser;if(!u)return;
+  var key=SK+u.id,last=Number(localStorage.getItem(key)||0);
+  if(!last){localStorage.setItem(key,String(Date.now()));return;}
+  var adm=isAdm();
+  var list=(state.history||[]).filter(function(h){
+    var t=histTs(h);if(!(t>last&&t<=loadT))return false;
+    var mine=Array.isArray(h.userIds)&&h.userIds.indexOf(u.id)>-1;
+    return mine||(adm&&h.decision==='pending');
+  });
+  if(!list.length)return;
+  list.sort(function(a,b){return histTs(a)-histTs(b);});
+  if(list.length>3){
+    triggerMobileFrontNotification('আপনার '+toBn(list.length)+' টি নতুন আপডেট জমা ছিল','সর্বশেষ: '+(list[list.length-1].title||''),'alert');
+  }else{
+    list.forEach(function(h){triggerMobileFrontNotification(h.category||'নতুন আপডেট',h.title||'',h.decision==='rejected'?'reject':'alert');});
+  }
+}
+setTimeout(catchUp,8000);
+setInterval(function(){var u=state.currentUser;if(u&&document.visibilityState==='visible')localStorage.setItem(SK+u.id,String(Date.now()));},10000);
+})();
+
+
 start();
 })();
 
