@@ -14875,7 +14875,62 @@ setInterval(function(){var u=state.currentUser;if(u&&document.visibilityState===
 })();
 
 
+/* ===== পুশ নোটিফিকেশন (অ্যাপ বন্ধ থাকলেও) ===== */
+(function(){
+var VAPID='BAgUjMoJiGBYtSuteRUXsK7i0LaEYyOuz0p3teYDiwR-DzHPkf5D2RVOjktucQuEKv668rElDzZgaVe9LRIXLBo';
+var PUSH_URL='https://tazapush.naimhasan01316.workers.dev';
+var DEMO=['acc_buyer_1','acc_seller_1','acc_rider_1','acc_unverified_1'];
+var msg=null,reg=null,savedKey='';
 
+function loadJs(src){return new Promise(function(ok,no){var s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s);});}
+if('serviceWorker' in navigator&&'Notification' in window){
+  loadJs('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js').then(function(){
+    msg=firebase.messaging();
+    return navigator.serviceWorker.register('sw.js');
+  }).then(function(r){reg=r;}).catch(function(e){console.warn('push boot',e);});
+}
+
+/* প্রতিটা লগইন করা ব্যবহারকারীর ফোনের টোকেন সেভ */
+function sync(){
+  var u=state.currentUser;
+  if(!msg||!reg||!u||Notification.permission!=='granted')return;
+  if(DEMO.indexOf(u.id)>-1)return;
+  var a=(state.accounts||[]).find(function(x){return x.id===u.id})||u;
+  var key=u.id+'|'+u.role+'|'+(a.union||'');
+  if(key===savedKey)return;
+  msg.getToken({vapidKey:VAPID,serviceWorkerRegistration:reg}).then(function(t){
+    if(!t)return;
+    return db.collection('tb_tokens').doc(t).set({uid:u.id,role:u.role,union:a.union||'',t:Date.now()}).then(function(){savedKey=key;});
+  }).catch(function(e){console.warn('push token',e);});
+}
+setInterval(sync,5000);
+
+/* প্রতিটা নতুন হিস্টরিতে সার্ভারকে পাঠাতে বলা (নেট না থাকলে জমে থাকে) */
+var q=[];try{q=JSON.parse(localStorage.getItem('tb_pushq')||'[]');}catch(e){}
+function saveQ(){try{localStorage.setItem('tb_pushq',JSON.stringify(q));}catch(e){}}
+var busy=false;
+function flush(){
+  if(busy||!navigator.onLine||!q.length)return;
+  busy=true;var it=q[0];
+  fetch(PUSH_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:it.id})})
+   .then(function(r){
+     if(r.status===404&&it.n<6){it.n++;}else{q.shift();}
+     saveQ();busy=false;if(q.length)setTimeout(flush,1500);
+   }).catch(function(){busy=false;});
+}
+window.addEventListener('online',flush);
+setInterval(flush,15000);
+var oRH=window.recordHistoryEntry;
+window.recordHistoryEntry=function(e){
+  oRH.apply(this,arguments);
+  var h=state.history&&state.history[0];
+  if(h&&h.id){q.push({id:h.id,n:0});saveQ();setTimeout(flush,4000);}
+};
+
+/* নোটিফিকেশনে টিপ দিলে সংশ্লিষ্ট পেজে যাওয়া */
+var hh=(location.hash||'').slice(1);
+if(['ebazar','orders','add','wallet','account'].indexOf(hh)>-1)setTimeout(function(){switchTab(hh);},1800);
+})();
 start();
 })();
 
