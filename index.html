@@ -14932,6 +14932,83 @@ window.recordHistoryEntry=function(e){
 var hh=(location.hash||'').slice(1);
 if(['ebazar','orders','add','wallet','account'].indexOf(hh)>-1)setTimeout(function(){switchTab(hh);},1800);
 })();
+/* ===== লগইনের পর ফর্ম লুকানো, লগ আউট বাটন ===== */
+(function(){
+var DEMO=['acc_buyer_1','acc_seller_1','acc_rider_1','acc_unverified_1'];
+var VAPID='BAgUjMoJiGBYtSuteRUXsK7i0LaEYyOuz0p3teYDiwR-DzHPkf5D2RVOjktucQuEKv668rElDzZgaVe9LRIXLBo';
+var lastKey='';
+function real(){var u=state.currentUser;return !!(u&&DEMO.indexOf(u.id)<0);}
+function boxOf(id){var e=document.getElementById(id);return e?e.closest('.rounded-2xl'):null;}
+
+function applyAuthUI(){
+  var r=real();
+  ['loginPhoneInput','regRoleSelect','demoQuickSwitcherGrid'].forEach(function(id){
+    var b=boxOf(id);if(b)b.style.display=r?'none':'';
+  });
+  var card=document.getElementById('currentAccountCard');
+  var old=document.getElementById('tbLogoutBtn');
+  if(!card)return;
+  if(r&&!old){
+    var b=document.createElement('button');
+    b.type='button';b.id='tbLogoutBtn';
+    b.textContent='🚪 লগ আউট';
+    b.style.cssText='width:100%;margin-top:8px;padding:11px;border-radius:12px;background:#e11d48;color:#fff;border:0;font-weight:800;font-size:13px';
+    b.onclick=function(){window.tbLogout();};
+    card.appendChild(b);
+  }else if(!r&&old){old.remove();}
+}
+
+/* ফোনের নোটিফিকেশন টোকেন: লগ আউটে মুছে যায়, লগইনে আবার সেভ হয় */
+function tok(cb){
+  try{
+    if(!('Notification' in window)||Notification.permission!=='granted'||!('serviceWorker' in navigator))return;
+    var m=firebase.messaging();
+    navigator.serviceWorker.ready.then(function(reg){
+      return m.getToken({vapidKey:VAPID,serviceWorkerRegistration:reg});
+    }).then(function(t){if(t)cb(t);}).catch(function(){});
+  }catch(e){}
+}
+function clearToken(){tok(function(t){db.collection('tb_tokens').doc(t).delete().catch(function(){});});}
+function saveToken(){
+  var u=state.currentUser;if(!u)return;
+  var a=(state.accounts||[]).find(function(x){return x.id===u.id})||u;
+  tok(function(t){
+    db.collection('tb_tokens').doc(t).set({uid:u.id,role:u.role,union:a.union||'',t:Date.now()}).catch(function(){});
+  });
+}
+setInterval(function(){
+  if(!real()){lastKey='';return;}
+  var u=state.currentUser,a=(state.accounts||[]).find(function(x){return x.id===u.id})||u;
+  var key=u.id+'|'+u.role+'|'+(a.union||'');
+  if(key===lastKey)return;
+  lastKey=key;saveToken();
+},6000);
+
+window.tbLogout=function(){
+  clearToken();lastKey='';
+  var g=JSON.parse(JSON.stringify(createDefaultAccounts()[0]));
+  state.adminUnlocked=false;
+  state.currentUser=g;
+  state.cart=[];
+  try{closeAdminPanelModal();}catch(e){}
+  ['loginPhoneInput','loginPasswordInput'].forEach(function(id){var e=document.getElementById(id);if(e)e.value='';});
+  saveState();
+  switchTab('account');
+  syncAllUI();
+  applyAuthUI();
+  showToast('লগ আউট হয়েছে','🔒');
+};
+
+var oRATx=window.renderAccountTab;
+window.renderAccountTab=function(){
+  var x=oRATx.apply(this,arguments);
+  applyAuthUI();
+  return x;
+};
+setInterval(applyAuthUI,1500);
+applyAuthUI();
+})();
+
 start();
 })();
 
