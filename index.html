@@ -14932,14 +14932,16 @@ window.recordHistoryEntry=function(e){
 var hh=(location.hash||'').slice(1);
 if(['ebazar','orders','add','wallet','account'].indexOf(hh)>-1)setTimeout(function(){switchTab(hh);},1800);
 })();
-/* ===== লগইনের পর ফর্ম লুকানো, লগ আউট বাটন ===== */
+
+/* ===== লগইনের পর ফর্ম লুকানো, লগ আউট, রিফ্রেশে লগইন থাকা ===== */
 (function(){
 var DEMO=['acc_buyer_1','acc_seller_1','acc_rider_1','acc_unverified_1'];
 var VAPID='BAgUjMoJiGBYtSuteRUXsK7i0LaEYyOuz0p3teYDiwR-DzHPkf5D2RVOjktucQuEKv668rElDzZgaVe9LRIXLBo';
-var lastKey='';
+var SESS='tb_session',lastKey='';
 function real(){var u=state.currentUser;return !!(u&&DEMO.indexOf(u.id)<0);}
 function boxOf(id){var e=document.getElementById(id);return e?e.closest('.rounded-2xl'):null;}
 
+/* ১. ফর্ম ও বাটন লুকানো, লগ আউট বাটন দেখানো */
 function applyAuthUI(){
   var r=real();
   ['loginPhoneInput','regRoleSelect','demoQuickSwitcherGrid'].forEach(function(id){
@@ -14958,7 +14960,34 @@ function applyAuthUI(){
   }else if(!r&&old){old.remove();}
 }
 
-/* ফোনের নোটিফিকেশন টোকেন: লগ আউটে মুছে যায়, লগইনে আবার সেভ হয় */
+/* ২. লগইন মনে রাখা (শুধু আইডি, পাসওয়ার্ড নয়) */
+function rememberLogin(){
+  var u=state.currentUser;
+  if(u&&DEMO.indexOf(u.id)<0&&u.role!=='admin'){
+    try{localStorage.setItem(SESS,JSON.stringify({id:u.id}));}catch(e){}
+  }
+}
+setInterval(rememberLogin,2000);
+
+/* রিফ্রেশের পর নেট থেকে ডেটা এলে নিজের অ্যাকাউন্টে ফেরা */
+var t0=Date.now(),done=false;
+var iv=setInterval(function(){
+  if(done||Date.now()-t0>25000){clearInterval(iv);return;}
+  var s=null;try{s=JSON.parse(localStorage.getItem(SESS)||'null');}catch(e){}
+  if(!s||!s.id){done=true;return;}
+  var u=state.currentUser;
+  if(u&&DEMO.indexOf(u.id)<0){done=true;return;}
+  var a=(state.accounts||[]).find(function(x){return x.id===s.id});
+  if(!a)return;
+  state.adminUnlocked=false;
+  state.currentUser=JSON.parse(JSON.stringify(a));
+  done=true;
+  saveState();
+  syncAllUI();
+  applyAuthUI();
+},500);
+
+/* ৩. ফোনের নোটিফিকেশন টোকেন: লগ আউটে মুছে যায়, লগইনে আবার সেভ হয় */
 function tok(cb){
   try{
     if(!('Notification' in window)||Notification.permission!=='granted'||!('serviceWorker' in navigator))return;
@@ -14984,11 +15013,13 @@ setInterval(function(){
   lastKey=key;saveToken();
 },6000);
 
+/* ৪. লগ আউট */
 window.tbLogout=function(){
   clearToken();lastKey='';
-  var g=JSON.parse(JSON.stringify(createDefaultAccounts()[0]));
+  try{localStorage.removeItem(SESS);}catch(e){}
+  done=true;
   state.adminUnlocked=false;
-  state.currentUser=g;
+  state.currentUser=JSON.parse(JSON.stringify(createDefaultAccounts()[0]));
   state.cart=[];
   try{closeAdminPanelModal();}catch(e){}
   ['loginPhoneInput','loginPasswordInput'].forEach(function(id){var e=document.getElementById(id);if(e)e.value='';});
@@ -15008,7 +15039,6 @@ window.renderAccountTab=function(){
 setInterval(applyAuthUI,1500);
 applyAuthUI();
 })();
-
 start();
 })();
 
