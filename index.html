@@ -15039,6 +15039,52 @@ window.renderAccountTab=function(){
 setInterval(applyAuthUI,1500);
 applyAuthUI();
 })();
+/* ===== অ্যাডমিন রিফ্রেশে লগইন থাকা (লক/লগ আউট না করা পর্যন্ত, ২৪ ঘণ্টা) ===== */
+(function(){
+var KEY='tb_admin_ok',HOURS=24,t0=Date.now(),phase1=true;
+function adm(){try{return isAdminActive();}catch(e){return false;}}
+function valid(){
+  try{var o=JSON.parse(localStorage.getItem(KEY)||'null');
+    return !!(o&&o.t&&Date.now()-o.t<HOURS*3600*1000);}catch(e){return false;}
+}
+function setFlag(){try{localStorage.setItem(KEY,JSON.stringify({t:Date.now()}));}catch(e){}}
+function clearFlag(){try{localStorage.removeItem(KEY);}catch(e){}}
+
+setInterval(function(){
+  if(adm()){
+    phase1=false;
+    var o=null;try{o=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){}
+    if(!o||Date.now()-o.t>600000)setFlag();
+    return;
+  }
+  if(phase1){
+    if(Date.now()-t0>25000){phase1=false;return;}
+    if(!valid())return;
+    state.adminUnlocked=true;
+    state.currentUser={
+      id:'acc_admin_1',role:'admin',name:'🛒 ই-বাজার অ্যাডমিন',
+      phone:(state.settings&&state.settings.bkash)||'01711-009988',
+      address:'কন্ট্রোল অফিস',approved:true,nidStatus:'verified',wallet:createEmptyWallet()
+    };
+    phase1=false;
+    saveState();syncAllUI();
+    return;
+  }
+  clearFlag(); /* অ্যাডমিন নেই (লক/লগ আউট/অন্য অ্যাকাউন্ট) */
+},1000);
+
+/* লক ও লগ আউটে সাথে সাথে মুছে ফেলা */
+var oLock=window.lockAdminSession;
+window.lockAdminSession=function(){phase1=false;clearFlag();return oLock.apply(this,arguments);};
+setTimeout(function(){
+  var oLo=window.tbLogout;
+  if(typeof oLo==='function'&&!oLo._adm){
+    window.tbLogout=function(){phase1=false;clearFlag();return oLo.apply(this,arguments);};
+    window.tbLogout._adm=1;
+  }
+},3000);
+})();
+
 start();
 })();
 
