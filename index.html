@@ -15085,6 +15085,53 @@ setTimeout(function(){
 },3000);
 })();
 
+/* ===== অ্যাডমিন সেশন: নতুন নিয়ম (আগের অ্যাডমিন কোড অকেজো করে) ===== */
+(function(){
+var OLD='tb_admin_ok',KEY='tb_admin_v2',SESS='tb_session',HOURS=24;
+var DEMO=['acc_buyer_1','acc_seller_1','acc_rider_1','acc_unverified_1'];
+var _set=Storage.prototype.setItem;
+Storage.prototype.setItem=function(k,v){if(k===OLD)return;return _set.apply(this,arguments);};
+try{localStorage.removeItem(OLD);}catch(e){}
+function adm(){try{return isAdminActive();}catch(e){return false;}}
+function flag(){try{var o=JSON.parse(localStorage.getItem(KEY)||'null');return o&&o.t&&Date.now()-o.t<HOURS*3600*1000?o:null;}catch(e){return null;}}
+function setFlag(){try{_set.call(localStorage,KEY,JSON.stringify({t:Date.now()}));}catch(e){}}
+function clearFlag(){try{localStorage.removeItem(KEY);}catch(e){}}
+function hasReal(){try{var s=JSON.parse(localStorage.getItem(SESS)||'null');return !!(s&&s.id);}catch(e){return false;}}
+var phase1=true,t0=Date.now();
+
+setInterval(function(){
+  var u=state.currentUser;
+  if(adm()){
+    phase1=false;
+    try{localStorage.removeItem(SESS);}catch(e){}
+    var f=flag();
+    if(!f||Date.now()-f.t>600000)setFlag();
+    return;
+  }
+  var real=u&&DEMO.indexOf(u.id)<0;
+  if(real){phase1=false;clearFlag();return;}
+  if(phase1){
+    if(Date.now()-t0>25000){phase1=false;return;}
+    if(!flag()||hasReal())return;
+    state.adminUnlocked=true;
+    state.currentUser={id:'acc_admin_1',role:'admin',name:'🛒 ই-বাজার অ্যাডমিন',
+      phone:(state.settings&&state.settings.bkash)||'01711-009988',address:'কন্ট্রোল অফিস',
+      approved:true,nidStatus:'verified',wallet:createEmptyWallet()};
+    phase1=false;saveState();syncAllUI();
+    return;
+  }
+  clearFlag();
+},1000);
+
+function wrap(name){
+  var o=window[name];
+  if(typeof o!=='function'||o._v2)return;
+  window[name]=function(){phase1=false;clearFlag();return o.apply(this,arguments);};
+  window[name]._v2=1;
+}
+['lockAdminSession','handleLoginSubmit','quickSwitchDemoAccount'].forEach(wrap);
+setTimeout(function(){wrap('tbLogout');},3000);
+})();
 start();
 })();
 
