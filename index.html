@@ -15132,6 +15132,164 @@ function wrap(name){
 ['lockAdminSession','handleLoginSubmit','quickSwitchDemoAccount'].forEach(wrap);
 setTimeout(function(){wrap('tbLogout');},3000);
 })();
+
+/* ===== সম্পূর্ণ পেমেন্ট: অ্যাডমিন যাচাই, ক্রেতার আপিল ===== */
+(function(){
+function q(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function ordById(id){return state.orders.find(function(o){return o.id===id;});}
+function adm(){try{return isAdminActive();}catch(e){return false;}}
+
+/* রাইডার ডেলিভারি দিলে অ্যাডমিন যাচাইয়ের তালিকায় */
+var oRMD=window.riderMarkDelivered;
+window.riderMarkDelivered=function(orderId){
+  var ord=ordById(orderId);
+  if(!ord||ord.paymentMode!=='full'||ord.fullSettle){return oRMD.apply(this,arguments);}
+  oRMD.apply(this,arguments);
+  ord=ordById(orderId);if(!ord||ord.fullSettle)return;
+  ord.fullSettle={status:'pending',at:Date.now()};
+  ord.status='full_pending_admin';
+  recordHistoryEntry({
+    category:'সম্পূর্ণ পেমেন্ট: অ্যাডমিন যাচাই',
+    title:'অর্ডার '+ord.id+': রাইডার ডেলিভারি সম্পূর্ণ করেছেন। যাচাই করে টাকা ভাগ করুন।',
+    actor:ord.riderName||'রাইডার',amount:ord.totalAmount,decision:'pending',
+    userIds:[ord.riderId,ord.targetSellerId,ord.buyerId].filter(Boolean)
+  });
+  recordHistoryEntry({
+    category:'ডেলিভারি সম্পূর্ণ',
+    title:'অর্ডার '+ord.id+' ডেলিভারি হয়েছে। পণ্য না পেলে অর্ডার কার্ডে "আপিল করুন" চাপুন।',
+    actor:'সিস্টেম',amount:0,decision:'accepted',userIds:[ord.buyerId]
+  });
+  saveState();syncAllUI();
+};
+/* সম্পূর্ণ পেমেন্টে রাইডারের জমার ফর্ম খুলবে না */
+var oOpen=window.openRiderDepositModal;
+window.openRiderDepositModal=function(orderId){
+  var o=ordById(orderId);
+  if(o&&o.paymentMode==='full'){showToast('এটা সম্পূর্ণ পেমেন্টের অর্ডার। অ্যাডমিন যাচাই করে টাকা ভাগ করে দেবেন।','ℹ️');return;}
+  return oOpen.apply(this,arguments);
+};
+/* অবস্থার লেখা */
+var oLbl=window.getOrderStatusLabelBn;
+window.getOrderStatusLabelBn=function(o){
+  if(o&&o.fullSettle){
+    if(o.fullSettle.status==='pending')return (o.appeal&&o.appeal.open)?'আপিল চলছে • টাকা আটকে আছে':'ডেলিভারি সম্পূর্ণ • অ্যাডমিন যাচাইয়ের অপেক্ষায়';
+    if(o.fullSettle.status==='rejected')return 'পণ্য পাননি • অ্যাডমিন ব্যবস্থা নিয়েছেন';
+  }
+  return oLbl.apply(this,arguments);
+};
+
+/* ক্রেতার বাটন */
+function buyerBoxes(){
+  var u=state.currentUser;if(!u||u.role!=='buyer')return;
+  var c=document.getElementById('ordersListContainer');if(!c)return;
+  Array.prototype.forEach.call(c.children,function(card){
+    if(card.querySelector('.tb-fs'))return;
+    var o=state.orders.find(function(x){return x.fullSettle&&x.buyerId===u.id&&card.textContent.indexOf(x.id)>-1;});
+    if(!o||o.fullSettle.status!=='pending')return;
+    var b=document.createElement('div');b.className='tb-fs';
+    b.style.cssText='padding:10px;border-radius:12px;background:#ecfdf5;border:2px solid #10b981;font-size:12px;font-weight:700;color:#064e3b;display:flex;flex-direction:column;gap:6px';
+    if(o.appeal&&o.appeal.open){
+      b.innerHTML='⚠️ আপনার আপিল জমা আছে। অ্যাডমিন তদন্ত করছেন, টাকা আপাতত আটকে আছে।';
+    }else{
+      b.innerHTML='<div>পণ্য কি হাতে পেয়েছেন?'+(o.fullSettle.buyerOk?' (আপনি "পেয়েছি" নিশ্চিত করেছেন)':'')+'</div>'
+       +'<div style="display:flex;gap:6px"><button type="button" onclick="tbBuyerOk(\''+o.id+'\')" style="flex:1;padding:8px;border-radius:10px;border:0;background:#047857;color:#fff;font-weight:800">✅ পণ্য পেয়েছি</button>'
+       +'<button type="button" onclick="tbAppeal(\''+o.id+'\')" style="flex:1;padding:8px;border-radius:10px;border:0;background:#e11d48;color:#fff;font-weight:800">⚠️ পণ্য পাইনি — আপিল</button></div>';
+    }
+    card.insertBefore(b,card.children[1]||null);
+  });
+}
+var cont=document.getElementById('ordersListContainer');
+if(cont)new MutationObserver(buyerBoxes).observe(cont,{childList:true});
+setInterval(buyerBoxes,2000);
+
+window.tbBuyerOk=function(id){
+  var o=ordById(id);if(!o||!o.fullSettle||o.fullSettle.status!=='pending')return;
+  o.fullSettle.buyerOk=true;
+  recordHistoryEntry({category:'ক্রেতা পণ্য পাওয়ার নিশ্চিতকরণ',title:'অর্ডার '+o.id+': ক্রেতা '+o.buyerName+' জানিয়েছেন পণ্য পেয়েছেন।',actor:o.buyerName,amount:0,decision:'pending',userIds:[o.buyerId]});
+  saveState();syncAllUI();showToast('ধন্যবাদ, অ্যাডমিনকে জানানো হয়েছে','✅');
+};
+window.tbAppeal=function(id){
+  var o=ordById(id);if(!o||!o.fullSettle||o.fullSettle.status!=='pending')return;
+  var note=prompt('কী হয়েছে সংক্ষেপে লিখুন (যেমন: রাইডার পণ্য দেয়নি):');
+  if(note===null)return;
+  note=String(note).trim()||'পণ্য পাইনি';
+  o.appeal={open:true,at:Date.now(),note:note,by:o.buyerName};
+  recordHistoryEntry({category:'ডেলিভারি আপিল',title:'অর্ডার '+o.id+': ক্রেতা '+o.buyerName+' পণ্য পাননি বলে আপিল করেছেন — "'+note+'"',actor:o.buyerName,amount:o.totalAmount,decision:'pending',userIds:[o.buyerId,o.riderId,o.targetSellerId].filter(Boolean)});
+  recordHistoryEntry({category:'আপিল জমা',title:'অর্ডার '+o.id+': ক্রেতা পণ্য পাননি বলে আপিল করেছেন। অ্যাডমিন তদন্ত করবেন, টাকা আপাতত আটকে আছে।',actor:'সিস্টেম',amount:0,decision:'accepted',userIds:[o.riderId,o.targetSellerId].filter(Boolean)});
+  saveState();syncAllUI();showToast('আপিল জমা হয়েছে, অ্যাডমিন দেখবেন','⚠️');
+};
+
+/* অ্যাডমিন: যাচাই, ভাগ, আপিলের সিদ্ধান্ত */
+function split(o){
+  var c=computeSeparateDepositBreakdown({deliveryFee:Number(o.deliveryCharge||0),productCash:Number(o.subtotal||0),amount:Number(o.subtotal||0)});
+  if(o.riderId&&c.riderNetCredit>0)creditWallet(o.riderId,c.riderNetCredit,'ডেলিভারি চার্জ ('+o.id+') • '+toBn(c.riderCutPct)+'% কাটা','ডেলিভারি '+formatMoney(c.deliveryFee)+' − কাটা '+formatMoney(c.riderCutAmt)+' = '+formatMoney(c.riderNetCredit));
+  if(o.targetSellerId&&c.sellerNetCredit>0)creditWallet(o.targetSellerId,c.sellerNetCredit,'পণ্যের টাকা ('+o.id+') • '+toBn(c.sellerCutPct)+'% কাটা','পণ্য '+formatMoney(c.productCash)+' − কাটা '+formatMoney(c.sellerCutAmt)+' = '+formatMoney(c.sellerNetCredit));
+  return c;
+}
+window.tbFullApprove=function(id){
+  if(!adm())return;
+  var o=ordById(id);if(!o||!o.fullSettle||o.fullSettle.status!=='pending')return;
+  if(o.appeal&&o.appeal.open){showToast('আগে আপিলের সিদ্ধান্ত দিন','⚠️');return;}
+  var c=split(o);
+  o.fullSettle.status='approved';o.status='settled_credited';
+  recordHistoryEntry({category:'সম্পূর্ণ পেমেন্ট: ওয়ালেটে যুক্ত',title:'অর্ডার '+o.id+': রাইডার ওয়ালেটে '+formatMoney(c.riderNetCredit)+' ও বিক্রেতা ওয়ালেটে '+formatMoney(c.sellerNetCredit)+' যুক্ত হয়েছে',actor:'অ্যাডমিন',amount:c.totalNetCredit,decision:'accepted',userIds:[o.riderId,o.targetSellerId,o.buyerId].filter(Boolean)});
+  saveState();syncAllUI();
+};
+window.tbAppealDelivered=function(id){
+  if(!adm())return;
+  var o=ordById(id);if(!o||!o.appeal)return;
+  o.appeal.open=false;o.appeal.result='delivered';
+  recordHistoryEntry({category:'আপিল নিষ্পত্তি',title:'অর্ডার '+o.id+': তদন্তে পণ্য ডেলিভারি হয়েছে প্রমাণিত। আপিল বন্ধ।',actor:'অ্যাডমিন',amount:0,decision:'accepted',userIds:[o.buyerId,o.riderId,o.targetSellerId].filter(Boolean)});
+  saveState();syncAllUI();
+};
+window.tbAppealNotDelivered=function(id){
+  if(!adm())return;
+  var o=ordById(id);if(!o||!o.fullSettle||o.fullSettle.status!=='pending')return;
+  var act=prompt('অ্যাডমিন কী ব্যবস্থা নিয়েছেন লিখুন (বাধ্যতামূলক):');
+  if(act===null||!String(act).trim())return;
+  act=String(act).trim();
+  if(o.appeal){o.appeal.open=false;o.appeal.result='not_delivered';o.appeal.action=act;}
+  o.fullSettle.status='rejected';o.status='delivery_disputed';
+  recordHistoryEntry({category:'আপিল: পণ্য পাওয়া যায়নি',title:'অর্ডার '+o.id+': তদন্তে পণ্য ডেলিভারি হয়নি। রাইডার বা বিক্রেতা কেউ টাকা পাবেন না।',actor:'অ্যাডমিন',amount:o.totalAmount,decision:'rejected',reason:'অ্যাডমিনের ব্যবস্থা: '+act,userIds:[o.buyerId,o.riderId,o.targetSellerId].filter(Boolean)});
+  saveState();syncAllUI();
+};
+
+function adminBox(){
+  if(!adm())return;
+  var modal=document.getElementById('adminPanelModal');
+  var open=modal&&!modal.classList.contains('hidden');
+  var host=document.getElementById(open?'adminModalBodyContainer':'adminPanelBodyContainer');
+  if(!host)return;
+  var old=document.getElementById('tbFullBox');if(old)old.remove();
+  var list=state.orders.filter(function(o){return o.fullSettle&&o.fullSettle.status==='pending';});
+  var box=document.createElement('div');box.id='tbFullBox';
+  box.className='p-3.5 rounded-2xl bg-slate-800/90 border border-emerald-500/40 space-y-2.5 text-xs';
+  var h='<div class="font-extrabold text-emerald-300">✅ সম্পূর্ণ পেমেন্টের অর্ডার: যাচাই ও ভাগ ('+toBn(list.length)+')</div>';
+  if(!list.length)h+='<p class="text-slate-400">কোনো অপেক্ষমান অর্ডার নেই।</p>';
+  list.forEach(function(o){
+    var c=computeSeparateDepositBreakdown({deliveryFee:Number(o.deliveryCharge||0),productCash:Number(o.subtotal||0),amount:Number(o.subtotal||0)});
+    var ap=o.appeal&&o.appeal.open;
+    h+='<div class="p-2.5 rounded-xl bg-slate-950/70 border '+(ap?'border-rose-500':'border-slate-700')+' space-y-1.5">'
+     +'<div><strong class="text-white">'+q(o.id)+'</strong> • ক্রেতা: '+q(o.buyerName)+' • বিক্রেতা: '+q(o.targetSellerName)+' • রাইডার: '+q(o.riderName||'—')+'</div>'
+     +'<div class="text-slate-300">পণ্য '+formatMoney(o.subtotal)+' • ডেলিভারি '+formatMoney(o.deliveryCharge)+' → রাইডার পাবে '+formatMoney(c.riderNetCredit)+', বিক্রেতা পাবে '+formatMoney(c.sellerNetCredit)+'</div>'
+     +'<div class="'+(o.fullSettle.buyerOk?'text-emerald-300':'text-slate-400')+'">'+(o.fullSettle.buyerOk?'✅ ক্রেতা "পণ্য পেয়েছি" নিশ্চিত করেছেন':'ক্রেতা এখনো নিশ্চিত করেননি')+'</div>';
+    if(ap){
+      h+='<div class="p-2 rounded-lg bg-rose-950/60 border border-rose-600/50 text-rose-200 font-bold">⚠️ আপিল: "'+q(o.appeal.note)+'"</div>'
+       +'<div class="grid grid-cols-2 gap-2"><button type="button" onclick="tbAppealDelivered(\''+o.id+'\')" class="py-1.5 bg-emerald-600 text-white rounded-lg font-extrabold">পণ্য ডেলিভারি হয়েছে</button>'
+       +'<button type="button" onclick="tbAppealNotDelivered(\''+o.id+'\')" class="py-1.5 bg-rose-600 text-white rounded-lg font-extrabold">পণ্য পায়নি</button></div>';
+    }else{
+      h+='<button type="button" onclick="tbFullApprove(\''+o.id+'\')" class="w-full py-1.5 bg-emerald-600 text-white rounded-lg font-extrabold">✅ যাচাই করে ভাগ করুন</button>';
+    }
+    h+='</div>';
+  });
+  box.innerHTML=h;
+  host.insertBefore(box,host.firstChild);
+}
+var oRAP=window.renderAdminPanel;
+window.renderAdminPanel=function(){var r=oRAP.apply(this,arguments);adminBox();return r;};
+})();
+
+
 start();
 })();
 
