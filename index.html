@@ -15289,6 +15289,80 @@ var oRAP=window.renderAdminPanel;
 window.renderAdminPanel=function(){var r=oRAP.apply(this,arguments);adminBox();return r;};
 })();
 
+/* ===== ছবি বড় করা (দোকানের পেজে) ও কার্ডের ছবি পুরো দেখানো ===== */
+(function(){
+/* কার্ডের ছবি: কাটবে না, পুরো দেখাবে */
+var st=document.createElement('style');
+st.textContent='#productsGrid .h-40{height:13rem!important;background:#f1f5f9}'
+ +'#productsGrid .h-40 img{object-fit:contain!important}'
+ +'#productsGrid .h-40 img:hover{transform:none!important}';
+document.head.appendChild(st);
+
+function q(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+var curId=null;
+
+function findProduct(row,src){
+  var nameEl=row.querySelector('div[style*="flex:1"] > div');
+  var name=nameEl?nameEl.textContent.trim():'';
+  var cands=state.products.filter(function(p){return p.name===name;});
+  if(!cands.length)return null;
+  return cands.find(function(p){return (p.img||'')===src;})||cands[0];
+}
+function cartQty(pid){
+  var c=state.cart.find(function(x){return x.productId===pid;});
+  return c?c.qty:0;
+}
+function viewer(){
+  var p=state.products.find(function(x){return x.id===curId;});
+  var v=document.getElementById('tbImgView');
+  if(!p){if(v)v.style.display='none';return;}
+  if(!v){
+    v=document.createElement('div');v.id='tbImgView';
+    v.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(2,6,23,.94);display:flex;flex-direction:column;font-family:sans-serif';
+    document.body.appendChild(v);
+  }
+  var qn=cartQty(p.id),out=Number(p.stock)<=0;
+  var img=p.img||(typeof getCategoryFallbackImg==='function'?getCategoryFallbackImg(p.category):'');
+  v.innerHTML=
+   '<div style="display:flex;justify-content:flex-end;padding:10px"><button type="button" id="tbIvClose" style="width:38px;height:38px;border-radius:999px;border:0;background:rgba(255,255,255,.2);color:#fff;font-size:18px">✕</button></div>'
+  +'<div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 10px"><img src="'+q(img)+'" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:12px"></div>'
+  +'<div style="background:#fff;border-radius:18px 18px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px))">'
+  +'<div style="font-size:16px;font-weight:800;color:#0f172a">'+q(p.name)+'</div>'
+  +'<div style="font-size:13px;color:#475569;margin-top:2px">'+formatMoney(p.price)+'/'+q(p.unit)+' • স্টক: '+toBn(p.stock)+' • 🏪 '+q(p.sellerName)+'</div>'
+  +(p.desc?'<div style="font-size:12px;color:#64748b;margin-top:4px">'+q(p.desc)+'</div>':'')
+  +'<div style="display:flex;align-items:center;gap:8px;margin-top:10px">'
+  +(qn>0?'<button type="button" id="tbIvDec" style="width:40px;height:40px;border-radius:10px;border:0;background:#e2e8f0;font-size:20px;font-weight:800">−</button><b style="min-width:26px;text-align:center;font-size:16px">'+toBn(qn)+'</b>':'')
+  +(out?'<span style="color:#e11d48;font-weight:800">স্টক শেষ</span>'
+        :'<button type="button" id="tbIvAdd" style="flex:1;height:40px;border-radius:10px;border:0;background:#047857;color:#fff;font-weight:800;font-size:14px">'+(qn>0?'+ আরও যোগ করুন':'🛍️ ব্যাগে যোগ করুন')+'</button>')
+  +'</div></div>';
+  v.style.display='flex';
+  document.getElementById('tbIvClose').onclick=function(){v.style.display='none';curId=null;};
+  var a=document.getElementById('tbIvAdd');
+  if(a)a.onclick=function(){
+    addToCart(p.id);
+    var m=document.getElementById('tbShopModal');
+    if(m&&m.style.display!=='none'&&typeof openShopView==='function')openShopView();
+    viewer();
+  };
+  var d=document.getElementById('tbIvDec');
+  if(d)d.onclick=function(){
+    changeCartQty(p.id,-1);
+    var m=document.getElementById('tbShopModal');
+    if(m&&m.style.display!=='none'&&typeof openShopView==='function')openShopView();
+    viewer();
+  };
+}
+
+document.addEventListener('click',function(e){
+  var im=e.target&&e.target.closest?e.target.closest('#tbShopModal img'):null;
+  if(!im)return;
+  var row=im.parentElement;if(!row)return;
+  var p=findProduct(row,im.getAttribute('src')||'');
+  if(!p)return;
+  e.preventDefault();e.stopPropagation();
+  curId=p.id;viewer();
+},true);
+})();
 
 start();
 })();
